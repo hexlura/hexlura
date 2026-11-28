@@ -23,9 +23,9 @@ export default async function OrganiserSignupPage() {
     const termsVersion = publishedTerms?.version ?? TERMS_VERSION
 
     return (
-        <div className="warm-theme min-h-screen lg:grid lg:grid-cols-2">
+        <div className="warm-theme min-h-screen lg:h-screen lg:grid lg:grid-cols-2 lg:overflow-hidden">
             {/* LEFT: marketing panel */}
-            <aside className="relative hidden lg:flex flex-col justify-between bg-[#120a08] text-white p-12 xl:p-16 overflow-hidden">
+            <aside className="relative hidden lg:flex lg:h-full flex-col justify-between bg-[#120a08] text-white p-12 xl:p-16 overflow-y-auto overflow-x-hidden">
                 <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-accent/25 blur-3xl" />
                 <div className="pointer-events-none absolute bottom-0 right-0 w-[28rem] h-[28rem] rounded-full bg-[#7c5cff]/15 blur-3xl" />
 
@@ -88,7 +88,7 @@ export default async function OrganiserSignupPage() {
             </aside>
 
             {/* RIGHT: combined sign up + organiser application form */}
-            <main className="flex items-start justify-center px-6 py-10 lg:py-14 lg:overflow-y-auto lg:max-h-screen">
+            <main className="flex items-start justify-center px-6 py-10 lg:py-14 lg:h-full lg:overflow-y-auto">
                 <div className="w-full max-w-xl">
                     <div className="lg:hidden text-center mb-8">
                         <Link href="/" className="font-heading text-2xl tracking-wide text-accent">
