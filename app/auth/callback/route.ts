@@ -1,8 +1,71 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { sendUserWelcomeEmail } from '@/lib/email'
+import { sendUserWelcomeEmail, sendOrganiserWelcomeEmail } from '@/lib/email'
 import { NextResponse } from 'next/server'
 import { safeNextPath } from '@/lib/safe-next'
+
+const ORGANISER_TYPES = ['individual', 'artist', 'club_venue', 'event_company', 'charity', 'education']
+
+function toSlug(name: string) {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+// Finishes the organiser application started on the combined signup page —
+// the fields were stashed in user_metadata.pending_organiser at signUp() time
+// because there was no session yet to write organiser_profiles directly.
+async function provisionPendingOrganiser(userId: string, email: string, metadata: Record<string, unknown>) {
+    const pending = metadata?.pending_organiser as Record<string, unknown> | undefined
+    if (!pending) return false
+
+    const orgType = pending.org_type as string | undefined
+    const orgName = (pending.org_name as string | undefined)?.trim()
+    if (!orgType || !orgName || !ORGANISER_TYPES.includes(orgType)) return false
+
+    const adminClient = createAdminClient()
+    const baseSlug = toSlug(orgName)
+    const slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`
+    const vatRegistered = pending.vat_registered === true
+
+    const { error: insertError } = await adminClient.from('organiser_profiles').insert({
+        user_id: userId,
+        org_name: orgName,
+        slug,
+        description: (pending.description as string | null) || null,
+        website: (pending.website as string | null) || null,
+        vat_registered: vatRegistered,
+        vat_number: vatRegistered ? (pending.vat_number as string | null) || null : null,
+        organiser_type: orgType,
+        is_approved: true,
+        approved_at: new Date().toISOString(),
+        terms_accepted_at: new Date().toISOString(),
+        terms_version: (pending.terms_version as string | null) || null,
+    })
+
+    if (insertError) {
+        console.error('provisionPendingOrganiser: organiser_profiles insert failed:', insertError.message)
+        return false
+    }
+
+    await adminClient.from('profiles').update({ role: 'organiser' }).eq('id', userId)
+
+    // Best-effort notifications — mirrors apply-form.tsx
+    void fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/notifications/organiser-apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            orgName,
+            role: pending.role_title || '',
+            website: pending.website || '',
+            description: pending.description || '',
+            monthlyEvents: pending.monthly_events || '',
+            email,
+        }),
+    }).catch(() => {})
+
+    void sendOrganiserWelcomeEmail({ to: email, fullName: email.split('@')[0], orgName }).catch(() => {})
+
+    return true
+}
 
 export async function GET(request: Request) {
     const { searchParams, origin } = new URL(request.url)
@@ -63,7 +126,15 @@ export async function GET(request: Request) {
                         await sendUserWelcomeEmail({ to: user.email, fullName: fullName || 'there' })
                     }
 
-                    const dest = (next && next !== '/' && next !== '/account') ? next : '/'
+                    // Combined organiser-signup page stashed organiser details in
+                    // user_metadata — finish provisioning now that the user is verified.
+                    const becameOrganiser = user.email
+                        ? await provisionPendingOrganiser(user.id, user.email, user.user_metadata || {})
+                        : false
+
+                    const dest = becameOrganiser
+                        ? '/organiser'
+                        : (next && next !== '/' && next !== '/account') ? next : '/'
                     return NextResponse.redirect(`${origin}${dest}`)
                 }
 

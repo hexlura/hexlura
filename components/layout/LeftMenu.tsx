@@ -27,7 +27,7 @@ export default function LeftMenu({ isLoggedIn, role, isPromoter = false }: LeftM
     const toggle = (key: string) => setOpen(prev => ({ ...prev, [key]: !prev[key] }))
 
     const sellTicketsHref = !isLoggedIn
-        ? '/auth/register?next=/organiser/apply'
+        ? '/organiser/signup'
         : (role === 'organiser' || role === 'admin')
             ? '/organiser'
             : '/organiser/apply'

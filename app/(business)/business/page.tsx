@@ -11,7 +11,7 @@ export default async function BusinessPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
-    let ctaHref = '/auth/register?next=/organiser/apply'
+    let ctaHref = '/organiser/signup'
 
     if (user) {
         const { data: profile } = await supabase

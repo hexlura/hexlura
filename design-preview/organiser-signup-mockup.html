@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hexlura — Organiser Sign Up Mockup</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --background:#FAF6F3; --surface:#FAF6F3; --card:#FFFFFF; --border:#D9C6BC;
+    --accent:#E63950; --gold:#F5A623; --text:#1A0E0C; --muted:#5A4D47; --success:#1B9C63;
+  }
+  body{ font-family:'DM Sans', sans-serif; background:var(--background); color:var(--text); }
+  .font-heading{ font-family:'Bebas Neue', sans-serif; letter-spacing:0.03em; }
+  .bg-card{ background:var(--card); } .bg-background{ background:var(--background); }
+  .border-border{ border-color:var(--border); } .text-muted{ color:var(--muted); }
+  .text-accent{ color:var(--accent); } .bg-accent{ background:var(--accent); }
+  .ring-accent\/25:focus{ box-shadow:0 0 0 2px rgba(230,57,80,.25); }
+  .shadow-glow{ box-shadow:0 10px 34px -6px rgba(230,57,80,.4); }
+  .shadow-card{ box-shadow:0 6px 24px -4px rgba(60,20,10,.08); }
+  input[type="text"], input[type="email"], input[type="password"], input[type="url"], textarea, select{
+    box-shadow:0 1px 2px rgba(26,14,12,.04);
+  }
+  input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus,
+  input[type="url"]:focus, textarea:focus, select:focus{
+    border-color: var(--accent);
+  }
+  input::placeholder, textarea::placeholder{ color:#9C8B84; }
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:#e8d9d2; border-radius:8px; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<div class="min-h-screen lg:grid lg:grid-cols-2">
+
+  <!-- LEFT: marketing / content panel -->
+  <aside class="relative hidden lg:flex flex-col justify-between bg-[#120a08] text-white p-12 xl:p-16 overflow-hidden">
+    <!-- decorative glow -->
+    <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-accent/25 blur-3xl"></div>
+    <div class="pointer-events-none absolute bottom-0 right-0 w-[28rem] h-[28rem] rounded-full bg-[#7c5cff]/15 blur-3xl"></div>
+
+    <div class="relative z-10">
+      <div class="flex items-center gap-2 mb-16">
+        <span class="font-heading text-2xl tracking-wide text-accent">HEXLURA<span class="align-super text-xs">®</span></span>
+      </div>
+
+      <p class="text-xs font-bold tracking-widest text-accent mb-3">ORGANISER ACCOUNT</p>
+      <h1 class="font-heading text-5xl xl:text-6xl leading-[0.95] tracking-wide mb-6">
+        SELL OUT YOUR<br />NEXT EVENT.
+      </h1>
+      <p class="text-white/60 text-base xl:text-lg leading-relaxed max-w-md mb-10">
+        Create your organiser account and list your first event in minutes. No setup fees, no monthly minimums —
+        just powerful tools built for real promoters.
+      </p>
+
+      <ul class="space-y-5 max-w-sm">
+        <li class="flex items-start gap-3">
+          <span class="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0 mt-0.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff4d67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div>
+            <p class="font-bold text-sm">0% commission, always</p>
+            <p class="text-white/50 text-xs mt-0.5">You keep 100% of your ticket price — every time.</p>
+          </div>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0 mt-0.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff4d67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div>
+            <p class="font-bold text-sm">Fast payouts</p>
+            <p class="text-white/50 text-xs mt-0.5">Get paid straight to your bank after your event.</p>
+          </div>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0 mt-0.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff4d67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div>
+            <p class="font-bold text-sm">Built-in door scanning</p>
+            <p class="text-white/50 text-xs mt-0.5">QR check-in app for staff on the night, included free.</p>
+          </div>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center shrink-0 mt-0.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff4d67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div>
+            <p class="font-bold text-sm">Full attendee data</p>
+            <p class="text-white/50 text-xs mt-0.5">Names, emails and marketing lists — yours to keep.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Stripe Connect payouts promo -->
+    <div class="relative z-10 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm p-6 max-w-sm">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="w-7 h-7 rounded-lg bg-[#635BFF]/20 border border-[#635BFF]/40 flex items-center justify-center shrink-0">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9d98ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M2 11h20"/><path d="M6 15h4"/></svg>
+        </span>
+        <p class="text-xs font-bold tracking-widest text-white/60 uppercase">Payouts via Stripe Connect</p>
+      </div>
+      <p class="text-sm text-white/80 leading-relaxed mb-4">
+        Connect your bank once — every ticket sale transfers straight to your own Stripe account as it happens.
+        No waiting for a payout, no manual requests, bank-grade secure and fully verified by Stripe.
+      </p>
+      <div class="flex items-center gap-3 text-xs text-white/50">
+        <span class="flex items-center gap-1.5">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1B9C63" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          Per-sale transfers
+        </span>
+        <span class="flex items-center gap-1.5">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1B9C63" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          Identity-verified
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: combined sign up + organiser application form -->
+  <main class="flex items-start justify-center px-6 py-10 lg:py-14 lg:overflow-y-auto lg:max-h-screen">
+    <div class="w-full max-w-xl">
+
+      <!-- mobile-only logo (left panel hidden below lg) -->
+      <div class="lg:hidden text-center mb-8">
+        <span class="font-heading text-2xl tracking-wide text-accent">HEXLURA<span class="align-super text-xs">®</span></span>
+      </div>
+
+      <div class="mb-8">
+        <p class="text-xs font-bold tracking-widest text-accent mb-2">ORGANISER ACCOUNT</p>
+        <h2 class="font-heading text-4xl tracking-wide mb-1">CREATE YOUR ACCOUNT</h2>
+        <p class="text-sm text-muted">One form — sign up and tell us about your events. Takes about 2 minutes.</p>
+      </div>
+
+      <!-- Google continue -->
+      <button type="button" class="w-full py-3 rounded-full border border-border bg-card text-sm font-semibold hover:bg-background transition flex items-center justify-center gap-2 mb-5">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+          <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/>
+          <path d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.997 8.997 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+          <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+        </svg>
+        Continue with Google — then finish your organiser details
+      </button>
+
+      <div class="relative mb-6">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-border"></div></div>
+        <div class="relative flex justify-center text-xs uppercase"><span class="bg-background px-2 text-muted">or fill in everything below</span></div>
+      </div>
+
+      <form class="space-y-7">
+
+        <!-- STEP 1 — account -->
+        <section>
+          <p class="text-xs font-bold tracking-widest text-muted mb-3">1 &nbsp;·&nbsp; YOUR ACCOUNT</p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Full name *</label>
+              <input type="text" placeholder="John Doe" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Email *</label>
+              <input type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Password *</label>
+              <input type="password" placeholder="Min 8 characters" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Confirm password *</label>
+              <input type="password" placeholder="Repeat your password" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+          </div>
+        </section>
+
+        <div class="border-t border-border"></div>
+
+        <!-- STEP 2 — organiser type -->
+        <section>
+          <p class="text-xs font-bold tracking-widest text-muted mb-3">2 &nbsp;·&nbsp; YOUR ORGANISATION</p>
+          <p class="text-sm font-bold mb-0.5">What type of organiser are you? *</p>
+          <p class="text-xs text-muted mb-3">This helps us personalise your experience.</p>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-5">
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" checked />
+              <div class="h-full rounded-2xl border-2 border-accent bg-accent/5 shadow-card p-3.5 text-center">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">👤</div>
+                <p class="font-bold text-xs mt-2">Individual</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" />
+              <div class="h-full rounded-2xl border border-border bg-card p-3.5 text-center hover:border-accent transition">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">🎭</div>
+                <p class="font-bold text-xs mt-2">Artist / Performer</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" />
+              <div class="h-full rounded-2xl border border-border bg-card p-3.5 text-center hover:border-accent transition">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">🏢</div>
+                <p class="font-bold text-xs mt-2">Club / Venue</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" />
+              <div class="h-full rounded-2xl border border-border bg-card p-3.5 text-center hover:border-accent transition">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">🏗️</div>
+                <p class="font-bold text-xs mt-2">Event Company</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" />
+              <div class="h-full rounded-2xl border border-border bg-card p-3.5 text-center hover:border-accent transition">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">❤️</div>
+                <p class="font-bold text-xs mt-2">Charity / Community</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="org_type" class="peer sr-only" />
+              <div class="h-full rounded-2xl border border-border bg-card p-3.5 text-center hover:border-accent transition">
+                <div class="w-9 h-9 mx-auto rounded-full bg-card border border-border flex items-center justify-center text-lg">🎓</div>
+                <p class="font-bold text-xs mt-2">Education</p>
+              </div>
+            </label>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Organisation name *</label>
+              <input type="text" placeholder="Your company or event brand name" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Your role / title</label>
+              <input type="text" placeholder="e.g. Event Manager, Promoter" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Website</label>
+              <input type="url" placeholder="https://" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold text-muted mb-1.5 block">What kind of events do you run? *</label>
+              <textarea rows="3" placeholder="Tell us about your events…" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25 resize-none"></textarea>
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold text-muted mb-1.5 block">Expected monthly events *</label>
+              <select class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-border text-sm focus:outline-none ring-accent/25">
+                <option>Select…</option>
+                <option>1–2 events</option>
+                <option>3–5 events</option>
+                <option>6–10 events</option>
+                <option>10+ events</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-border bg-card p-4 mt-4">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <p class="text-sm font-bold">VAT registered</p>
+                <p class="text-xs text-muted">Switch on if your organisation is registered for VAT.</p>
+              </div>
+              <button type="button" class="w-11 h-6 rounded-full relative shrink-0 bg-border">
+                <span class="absolute top-[3px] left-[3px] w-[18px] h-[18px] rounded-full bg-white shadow"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="border-t border-border"></div>
+
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" class="mt-1 w-4 h-4 accent-[#E63950]" />
+          <span class="text-sm text-muted leading-relaxed">
+            I agree to the <a href="#" class="text-accent font-semibold hover:underline">Terms &amp; Conditions</a> (including the Event Organiser and Attendee Data Protection sections) and confirm I am authorised to create events on behalf of this organisation.
+          </span>
+        </label>
+
+        <button type="submit" class="w-full py-3.5 rounded-full bg-accent text-white font-semibold shadow-glow hover:brightness-110 transition">
+          Create Organiser Account
+        </button>
+
+        <p class="text-center text-sm text-muted">
+          Already have an account? <a href="#" class="text-accent font-semibold hover:underline">Log in</a>
+        </p>
+      </form>
+    </div>
+  </main>
+</div>
+
+</body>
+</html>

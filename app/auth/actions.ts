@@ -15,6 +15,9 @@ import {
 const TOO_MANY = 'Too many attempts. Please wait a few minutes and try again.'
 const requestIP = () => getIP({ headers: headers() })
 
+// Allowlist — must match ORG_TYPES in apply-form.tsx / organiser-signup-form.tsx
+const ORGANISER_TYPES = ['individual', 'artist', 'club_venue', 'event_company', 'charity', 'education']
+
 export async function signUp(formData: FormData) {
     const supabase = createClient()
 
@@ -47,11 +50,33 @@ export async function signUp(formData: FormData) {
         ? `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=${encodeURIComponent(safeNext)}`
         : `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`
 
+    // Optional organiser-application fields — present only on the combined
+    // organiser signup page. Stashed in user_metadata so /auth/callback can
+    // create the organiser profile once the email is verified (the user has
+    // no session yet at this point, so we can't write organiser_profiles now).
+    const orgType = formData.get('org_type') as string | null
+    const orgName = (formData.get('org_name') as string | null)?.trim()
+    const pendingOrganiser = orgType && orgName && ORGANISER_TYPES.includes(orgType)
+        ? {
+            org_type: orgType,
+            org_name: orgName,
+            role_title: (formData.get('org_role') as string | null)?.trim() || null,
+            website: (formData.get('org_website') as string | null)?.trim() || null,
+            description: (formData.get('org_description') as string | null)?.trim() || null,
+            monthly_events: (formData.get('org_monthly_events') as string | null) || null,
+            vat_registered: formData.get('org_vat_registered') === 'true',
+            vat_number: (formData.get('org_vat_number') as string | null)?.trim() || null,
+            terms_version: (formData.get('org_terms_version') as string | null) || null,
+        }
+        : null
+
     const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-            data: { full_name: fullName },
+            data: pendingOrganiser
+                ? { full_name: fullName, pending_organiser: pendingOrganiser }
+                : { full_name: fullName },
             emailRedirectTo: callbackUrl,
         },
     })
@@ -168,13 +193,19 @@ export async function signIn(formData: FormData) {
     return { redirectTo: '/account' }
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(next?: string) {
     const supabase = createClient()
+
+    // Safe relative-path check to prevent open redirect
+    const safeNext = next && next.startsWith('/') ? next : ''
+    const redirectTo = safeNext
+        ? `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=${encodeURIComponent(safeNext)}`
+        : `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`
 
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-            redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
+            redirectTo,
         },
     })
 

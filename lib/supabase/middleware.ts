@@ -41,7 +41,8 @@ export async function updateSession(request: NextRequest) {
 
     // Classify routes
     const isAdminRoute = pathname.startsWith('/admin')
-    const isOrganiserRoute = pathname.startsWith('/organiser/')
+    // /organiser/signup is the public combined signup + application page — reachable signed out
+    const isOrganiserRoute = pathname.startsWith('/organiser/') && pathname !== '/organiser/signup'
     const isPromoterRoute = pathname.startsWith('/promoter') && !pathname.startsWith('/promoter/apply') && !pathname.startsWith('/promoter/invite/accept')
     // /checkout is intentionally excluded from isAccountRoute — it handles its own
     // guest-vs-login choice client-side (silent Supabase anonymous auth for guests).
