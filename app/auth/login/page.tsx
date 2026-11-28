@@ -164,7 +164,11 @@ function LoginContent() {
             <p className="text-center text-sm text-muted mt-6">
                 Don&apos;t have an account?{' '}
                 <Link
-                    href={next ? `/auth/register?next=${encodeURIComponent(next)}` : '/auth/register'}
+                    href={
+                        next === '/organiser/apply'
+                            ? '/organiser/signup'
+                            : next ? `/auth/register?next=${encodeURIComponent(next)}` : '/auth/register'
+                    }
                     className="text-accent font-semibold hover:underline"
                 >
                     Sign Up
