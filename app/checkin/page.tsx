@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { resolveDoorStaffContext } from '@/lib/checkin/authorize'
 
 function formatTime(iso: string) {
     return new Intl.DateTimeFormat('en-GB', {
@@ -34,47 +35,9 @@ export default async function CheckinLandingPage() {
 
     const serviceClient = createServiceClient()
 
-    const { data: profile } = await serviceClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single()
-
-    const role = profile?.role || 'user'
-
-    // Support both legacy door_staff profile role and new organiser_team system
-    let organiserIds: string[] = []
-
-    // Organisers and admins access their own events directly — no door_staff lookup needed
-    if (role === 'organiser' || role === 'admin') {
-        const { data: orgProfile } = await serviceClient
-            .from('organiser_profiles')
-            .select('id')
-            .eq('user_id', user.id)
-            .single()
-        if (orgProfile) {
-            organiserIds = [orgProfile.id]
-        }
-    } else if (role === 'door_staff') {
-        // Legacy: fetch from old door_staff assignments table
-        const { data: assignments } = await serviceClient
-            .from('door_staff')
-            .select('organiser_id')
-            .eq('user_id', user.id)
-        organiserIds = assignments?.map((a: { organiser_id: string }) => a.organiser_id) ?? []
-    } else {
-        // New system: fetch organiser_ids from organiser_team
-        const { data: teamRows } = await serviceClient
-            .from('organiser_team')
-            .select('organiser_id')
-            .eq('user_id', user.id)
-            .eq('privilege', 'door_staff')
-            .eq('status', 'active')
-        organiserIds = teamRows?.map((r: { organiser_id: string }) => r.organiser_id) ?? []
-
-        // Not authorised in any system
-        if (organiserIds.length === 0) redirect('/auth/login?next=/checkin')
-    }
+    const ctx = await resolveDoorStaffContext(user.id)
+    if (!ctx.isAuthorized) redirect('/auth/login?next=/checkin')
+    const organiserIds = ctx.organiserIds
 
     type EventRow = {
         id: string

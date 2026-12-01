@@ -177,18 +177,24 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ success: false, message: 'This ticket has been cancelled or refunded', code: 'CANCELLED_TICKET' })
         }
 
-        // Step 6 — Check if already scanned (group tickets allow multiple scans up to quantity)
+        // Steps 6+7 — Atomically check-already-scanned and insert in one locked RPC call,
+        // so two near-simultaneous scans of the same ticket can't both succeed (migration 088).
         const groupTotal = bookingItem.quantity > 1 ? bookingItem.quantity : 1
 
-        const { data: existingScans } = await adminClient
-            .from('checkins')
-            .select('checked_in_at')
-            .eq('booking_item_id', bookingItem.id)
-            .order('checked_in_at', { ascending: true })
+        const { data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin', {
+            p_booking_item_id: bookingItem.id,
+            p_group_total: groupTotal,
+            p_qr_token: bookingItem.qr_code || booking_ref || 'manual',
+            p_checked_in_by: user.id,
+        })
 
-        const scannedCount = existingScans?.length ?? 0
+        if (rpcError) {
+            return NextResponse.json({ success: false, message: 'Failed to record check-in', code: 'INVALID' }, { status: 500 })
+        }
 
-        if (scannedCount >= groupTotal) {
+        const inserted = rpcRows?.[0]
+
+        if (!inserted) {
             if (groupTotal > 1) {
                 return NextResponse.json({
                     success: false,
@@ -196,7 +202,13 @@ export async function POST(req: NextRequest) {
                     code: 'ALREADY_SCANNED',
                 })
             }
-            const checkedAt = new Date(existingScans![0].checked_in_at)
+            const { data: existingScans } = await adminClient
+                .from('checkins')
+                .select('checked_in_at')
+                .eq('booking_item_id', bookingItem.id)
+                .order('checked_in_at', { ascending: true })
+                .limit(1)
+            const checkedAt = existingScans?.[0] ? new Date(existingScans[0].checked_in_at) : new Date()
             const formattedTime = new Intl.DateTimeFormat('en-GB', {
                 hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London',
             }).format(checkedAt)
@@ -210,27 +222,12 @@ export async function POST(req: NextRequest) {
             })
         }
 
-        // Step 7 — SUCCESS — Mark as checked in
-        const { error } = await adminClient
-            .from('checkins')
-            .insert({
-                booking_item_id: bookingItem.id,
-                qr_token: bookingItem.qr_code || booking_ref || 'manual',
-                checked_in_by: user.id,
-                group_index: scannedCount + 1,
-                group_total: groupTotal,
-            })
-
-        if (error) {
-            return NextResponse.json({ success: false, message: 'Failed to record check-in', code: 'INVALID' }, { status: 500 })
-        }
-
         const checkedInAt = new Intl.DateTimeFormat('en-GB', {
             hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Europe/London',
-        }).format(new Date())
+        }).format(new Date(inserted.checked_in_at))
 
         const isGroup = groupTotal > 1
-        const newCount = scannedCount + 1
+        const newCount = inserted.group_index
 
         return NextResponse.json({
             success: true,
