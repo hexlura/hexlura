@@ -196,8 +196,7 @@ export async function signIn(formData: FormData) {
 export async function signInWithGoogle(next?: string) {
     const supabase = createClient()
 
-    // Safe relative-path check to prevent open redirect
-    const safeNext = next && next.startsWith('/') ? next : ''
+    const safeNext = safeNextPath(next)
     const redirectTo = safeNext
         ? `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=${encodeURIComponent(safeNext)}`
         : `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`

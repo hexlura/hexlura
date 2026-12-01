@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getLatestLegalDocument } from '@/lib/legal'
+import { sanitizeRichText } from '@/lib/sanitize-html'
 import { TermsUpdateClient } from './terms-update-client'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +29,7 @@ export default async function OrganiserTermsUpdatePage() {
     return (
         <TermsUpdateClient
             orgName={organiser.org_name}
-            contentHtml={latestTerms.content_html}
+            contentHtml={sanitizeRichText(latestTerms.content_html)}
             version={latestTerms.version}
         />
     )

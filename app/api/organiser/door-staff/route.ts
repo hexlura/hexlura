@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     // Find user by email in profiles
     const { data: targetProfile } = await adminClient
         .from('profiles')
-        .select('id, full_name, email')
+        .select('id, full_name, email, role')
         .eq('email', email)
         .single()
 
@@ -82,6 +82,11 @@ export async function POST(req: Request) {
             { error: 'No account found with this email. Ask them to register at hexlura.com first.' },
             { status: 404 }
         )
+    }
+
+    // An organiser or admin account must not be silently demoted to door_staff by an invite.
+    if (targetProfile.role === 'organiser' || targetProfile.role === 'admin') {
+        return NextResponse.json({ error: 'This account cannot be added as door staff.' }, { status: 400 })
     }
 
     // Insert into door_staff

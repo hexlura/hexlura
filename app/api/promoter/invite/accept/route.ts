@@ -30,11 +30,17 @@ export async function POST(request: NextRequest) {
 
     const { data: assignment } = await adminClient
         .from('promoter_event_assignments')
-        .select('id, status, event_id')
+        .select('id, status, event_id, invited_email')
         .eq('invite_token', token)
         .maybeSingle()
 
     if (!assignment) return NextResponse.json({ error: 'Invite not found' }, { status: 404 })
+
+    // The invite token is only ever emailed to invited_email — a leaked token must not let a
+    // different account accept it and hijack this event's commission assignment.
+    if (assignment.invited_email && user.email && assignment.invited_email.toLowerCase() !== user.email.toLowerCase()) {
+        return NextResponse.json({ error: 'This invite was sent to a different email address.' }, { status: 403 })
+    }
 
     if (assignment.status === 'active') {
         return NextResponse.json({ success: true, alreadyAccepted: true, eventId: assignment.event_id })

@@ -31,7 +31,7 @@ export default async function OrganiserLayout({
     const serviceClient = createServiceClient()
     const [profileRes, organiserRes] = await Promise.all([
         serviceClient.from('profiles').select('full_name, role').eq('id', user.id).single(),
-        serviceClient.from('organiser_profiles').select('org_name, is_approved, identity_status, terms_version').eq('user_id', user.id).maybeSingle(),
+        serviceClient.from('organiser_profiles').select('org_name, is_approved, is_suspended, identity_status, terms_version').eq('user_id', user.id).maybeSingle(),
     ])
 
     const role = profileRes.data?.role || 'user'
@@ -44,6 +44,11 @@ export default async function OrganiserLayout({
         // Redirect unapproved organisers to pending (admins bypass this)
         if (role === 'organiser' && !organiserRes.data?.is_approved) {
             redirect('/organiser/pending')
+        }
+
+        // A suspended organiser must not reach the dashboard (admins bypass this)
+        if (role === 'organiser' && organiserRes.data?.is_suspended) {
+            redirect('/organiser/suspended')
         }
 
         // Force re-acceptance when the published Terms have moved on since
