@@ -18,9 +18,14 @@ export async function POST(req: NextRequest) {
         .single();
 
     if (existing) {
-        await supabase.from('follows').delete().eq('id', existing.id);
+        const { error: deleteError } = await supabase.from('follows').delete().eq('id', existing.id);
+        if (deleteError) return NextResponse.json({ error: 'Failed to unfollow' }, { status: 500 });
     } else {
-        await supabase.from('follows').insert({ user_id: user.id, organiser_id });
+        const { error: insertError } = await supabase.from('follows').insert({ user_id: user.id, organiser_id });
+        // 23505 = unique_violation — a concurrent request already created this follow; treat as success.
+        if (insertError && insertError.code !== '23505') {
+            return NextResponse.json({ error: 'Failed to follow' }, { status: 500 });
+        }
 
         // Notify the organiser about new follower
         const adminClient = createAdminClient();

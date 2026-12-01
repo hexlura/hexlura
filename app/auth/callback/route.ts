@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendUserWelcomeEmail, sendOrganiserWelcomeEmail } from '@/lib/email'
+import { notifyAdmins } from '@/lib/notify-admins'
 import { NextResponse } from 'next/server'
 import { safeNextPath } from '@/lib/safe-next'
 
@@ -48,18 +49,12 @@ async function provisionPendingOrganiser(userId: string, email: string, metadata
 
     await adminClient.from('profiles').update({ role: 'organiser' }).eq('id', userId)
 
-    // Best-effort notifications — mirrors apply-form.tsx
-    void fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/notifications/organiser-apply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            orgName,
-            role: pending.role_title || '',
-            website: pending.website || '',
-            description: pending.description || '',
-            monthlyEvents: pending.monthly_events || '',
-            email,
-        }),
+    // Best-effort notifications
+    void notifyAdmins({
+        type: 'organiser_apply',
+        title: 'New organiser application',
+        body: `${orgName} (${email}) applied as an organiser.`,
+        link: '/admin/organisers',
     }).catch(() => {})
 
     void sendOrganiserWelcomeEmail({ to: email, fullName: email.split('@')[0], orgName }).catch(() => {})

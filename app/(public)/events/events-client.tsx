@@ -105,9 +105,9 @@ export default function BrowseEventsClient() {
         .eq('is_unlisted', false)
         .or(`end_at.gte.${new Date().toISOString()},end_at.is.null`)
 
-      if (query) q = q.ilike('title', `%${query}%`)
+      if (query) q = q.ilike('title', `%${query.replace(/[\\%_]/g, m => '\\' + m)}%`)
       if (category && category !== 'All') q = q.eq('category', category)
-      if (location && location !== 'Any') q = q.ilike('venue_city', `%${location}%`)
+      if (location && location !== 'Any') q = q.ilike('venue_city', `%${location.replace(/[\\%_]/g, m => '\\' + m)}%`)
 
       if (minPrice > 0) q = q.gte('ticket_types.price_pence', minPrice * 100)
       if (maxPrice < 500) q = q.lte('ticket_types.price_pence', maxPrice * 100)

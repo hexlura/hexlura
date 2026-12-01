@@ -17,9 +17,14 @@ export async function POST(req: NextRequest) {
         .single();
 
     if (existing) {
-        await supabase.from('likes').delete().eq('id', existing.id);
+        const { error: deleteError } = await supabase.from('likes').delete().eq('id', existing.id);
+        if (deleteError) return NextResponse.json({ error: 'Failed to unlike' }, { status: 500 });
     } else {
-        await supabase.from('likes').insert({ user_id: user.id, event_id });
+        const { error: insertError } = await supabase.from('likes').insert({ user_id: user.id, event_id });
+        // 23505 = unique_violation — a concurrent request already created this like; treat as success.
+        if (insertError && insertError.code !== '23505') {
+            return NextResponse.json({ error: 'Failed to like' }, { status: 500 });
+        }
     }
 
     const { count } = await supabase
