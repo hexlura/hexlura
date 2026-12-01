@@ -21,7 +21,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         // No body — proceed without reason
     }
 
-    await adminClient.from('promoter_profiles').update({ status: 'suspended' }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('promoter_profiles').update({ status: 'suspended' }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to suspend promoter' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,

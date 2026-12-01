@@ -13,7 +13,8 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
     const { data: adminProfile } = await adminClient.from('profiles').select('role').eq('id', user.id).single()
     if (!adminProfile || adminProfile.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    await adminClient.from('organiser_profiles').update({ is_suspended: false }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('organiser_profiles').update({ is_suspended: false }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to reinstate organiser' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,

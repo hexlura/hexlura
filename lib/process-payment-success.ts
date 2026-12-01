@@ -11,6 +11,7 @@ import { autoFollowOrganiser } from '@/lib/auto-follow'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
 import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { sendMetaEvent } from '@/lib/meta-capi'
+import { notifyAdmins } from '@/lib/notify-admins'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -144,6 +145,18 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
                 })
             } else {
                 console.warn('Promoter assignment no longer active; skipping earnings row for booking', booking.id)
+                // Stripe already withheld this via application_fee_amount at checkout time (the
+                // assignment was active then). With no earnings row, that money has no owner —
+                // flag it so an admin can manually reconcile instead of it silently staying with
+                // the platform as if it were ordinary fee revenue.
+                if (commissionWithheldPence > 0) {
+                    await notifyAdmins({
+                        type: 'promoter_commission_untracked',
+                        title: 'Promoter commission withheld with no ledger row',
+                        body: `Booking ${booking.booking_ref}: £${(commissionWithheldPence / 100).toFixed(2)} was withheld for promoter ${promoterId} at checkout, but their event assignment was no longer active by confirmation — needs manual reconciliation.`,
+                        link: '/admin/financials',
+                    })
+                }
             }
         } catch (err) {
             console.error('Failed to insert promoter_earnings:', err)
@@ -166,7 +179,10 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
             .in('status', ['active', 'confirmed'])
     }
 
-    // Insert booking_items
+    // Insert booking_items. Tracks which ticket types already had quantity_sold incremented in
+    // this loop so a later item being oversold can release them — otherwise a cancelled/refunded
+    // booking leaves earlier items' stock permanently incremented (a leak that never recovers).
+    const incrementedItems: { ticket_type_id: string; quantity: number }[] = []
     for (const item of items) {
         const { data: ticketType } = await supabase
             .from('ticket_types')
@@ -230,12 +246,23 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
                 .from('ticket_types')
                 .update({ quantity_sold: (current?.quantity_sold ?? 0) + item.quantity })
                 .eq('id', item.ticket_type_id)
+            incrementedItems.push({ ticket_type_id: item.ticket_type_id, quantity: item.quantity })
         } else if (incremented === false) {
-            // RPC ran fine and correctly refused — no capacity left. Refund and cancel.
+            // RPC ran fine and correctly refused — no capacity left. Release any earlier items in
+            // this same order that already incremented, then refund and cancel.
             console.error(`Oversold on commit: ${item.ticket_type_id} — refunding and cancelling booking ${booking.id}`)
+            for (const done of incrementedItems) {
+                const { error: relErr } = await supabase.rpc('release_quantity_sold', {
+                    p_ticket_type_id: done.ticket_type_id,
+                    p_quantity: done.quantity,
+                })
+                if (relErr) console.error(`Failed to release stock for ${done.ticket_type_id}:`, relErr.message)
+            }
             await refundPayment({ paymentIntentId: paymentIntent.id, stripeOptions })
             await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', booking.id)
             return
+        } else {
+            incrementedItems.push({ ticket_type_id: item.ticket_type_id, quantity: item.quantity })
         }
     }
 
@@ -262,12 +289,18 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
         const transferAmount = ticketSubtotalPence - discountPence - commissionWithheldPence
         if (transferAmount > 0) {
             try {
-                await getStripe().transfers.create({
+                const transfer = await getStripe().transfers.create({
                     amount: transferAmount,
                     currency: 'gbp',
                     destination: organiserStripeAccountId,
                     transfer_group: booking.booking_ref,
                 })
+                // Recorded so a later transfer.reversed webhook can find this booking —
+                // it only matches against payouts.stripe_transfer_id otherwise.
+                await supabase
+                    .from('bookings')
+                    .update({ manual_transfer_id: transfer.id })
+                    .eq('id', booking.id)
             } catch (err) {
                 console.error('Stripe transfer failed — marking for manual payout:', err)
                 await supabase

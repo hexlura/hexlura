@@ -192,6 +192,7 @@ export async function PATCH(req: Request) {
         .from('organiser_team')
         .update({ privilege })
         .eq('id', member_id)
+        .eq('organiser_id', organiser.id)
 
     if (error) return NextResponse.json({ error: 'Failed to update role.' }, { status: 500 })
     return NextResponse.json({ success: true })

@@ -134,6 +134,31 @@ export function LegalEditorClient({ documents }: { documents: DocVersion[] }) {
         setPublishing(false)
     }
 
+    // Wording-only fix: keeps the current version, so organisers aren't forced to re-accept.
+    async function saveInPlace() {
+        if (!latest) return
+        if (!confirm(`Save this as a wording fix to the current version (${latest.version})? This does not create a new version and does not require organisers to re-accept.`)) return
+        setPublishing(true)
+        try {
+            const res = await fetch('/api/admin/legal', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: latest.id, content_html: draft }),
+            })
+            const json = await res.json().catch(() => ({}))
+            if (!res.ok) {
+                showToast(json.error || 'Failed to save', false)
+            } else {
+                showToast(`Saved — version ${latest.version} updated in place`)
+                setDrafts(prev => ({ ...prev, [docType]: undefined }))
+                router.refresh()
+            }
+        } catch {
+            showToast('Failed to save — check your connection', false)
+        }
+        setPublishing(false)
+    }
+
     function loadVersion(v: DocVersion) {
         if (draft !== (latest?.content_html ?? '') && !confirm('Discard your unsaved changes and load this version into the editor?')) return
         setDrafts(prev => ({ ...prev, [docType]: v.content_html }))
@@ -209,6 +234,14 @@ export function LegalEditorClient({ documents }: { documents: DocVersion[] }) {
                     className="bg-text text-white text-sm font-medium px-6 py-2.5 hover:bg-[#1A0E0C]/90 disabled:opacity-50"
                 >
                     {publishing ? 'Publishing…' : 'Publish new version'}
+                </button>
+                <button
+                    onClick={saveInPlace}
+                    disabled={publishing || !latest || plainTextLength(draft) < MIN_CONTENT_LENGTH}
+                    className="text-sm text-muted border border-border px-6 py-2.5 hover:text-text hover:border-text disabled:opacity-50"
+                    title="Wording-only fix — keeps the current version, no organiser re-acceptance"
+                >
+                    Save wording fix
                 </button>
                 <button
                     onClick={() => setShowPreview(v => !v)}

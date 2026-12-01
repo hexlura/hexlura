@@ -24,10 +24,13 @@ export async function resolvePromoterId(userId: string): Promise<string | null> 
  */
 export async function getPromoterByReferralCode(code: string): Promise<{ id: string; user_id: string } | null> {
     const serviceClient = createServiceClient()
+    // ilike treats % and _ as wildcards — escape them so a crafted code can't match a referral
+    // code the caller was never given and steal that promoter's commission attribution.
+    const literal = code.replace(/[\\%_]/g, (c) => `\\${c}`)
     const { data } = await serviceClient
         .from('promoter_profiles')
         .select('id, user_id')
-        .ilike('referral_code', code)
+        .ilike('referral_code', literal)
         .maybeSingle()
     return data || null
 }

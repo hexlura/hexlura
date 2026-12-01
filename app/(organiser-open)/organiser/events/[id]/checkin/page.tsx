@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { resolveDoorStaffContext, isEventAssigned } from '@/lib/checkin/authorize'
 import { redirect, notFound } from 'next/navigation'
 import { CheckinClient } from './checkin-client'
 
@@ -14,38 +15,17 @@ export default async function CheckinPage({ params }: PageProps) {
 
     const serviceClient = createServiceClient()
 
-    // Check if organiser owns this event
-    const { data: organiser } = await serviceClient
-        .from('organiser_profiles').select('id').eq('user_id', user.id).single()
-
-    if (!organiser) {
-        // Not an organiser — check if team door_staff with access to this event's organiser
-        const { data: event } = await serviceClient
-            .from('events')
-            .select('organiser_id')
-            .eq('id', params.id)
-            .single()
-        if (!event) notFound()
-
-        const { data: teamAccess } = await serviceClient
-            .from('organiser_team')
-            .select('id')
-            .eq('user_id', user.id)
-            .eq('organiser_id', event.organiser_id)
-            .eq('privilege', 'door_staff')
-            .eq('status', 'active')
-            .maybeSingle()
-
-        if (!teamAccess) redirect('/checkin')
-    }
-
-    const eventQuery = serviceClient
+    const { data: event } = await serviceClient
         .from('events')
-        .select('id, title, start_at')
+        .select('id, title, start_at, organiser_id')
         .eq('id', params.id)
-    if (organiser) eventQuery.eq('organiser_id', organiser.id)
-    const { data: event } = await eventQuery.single()
+        .single()
     if (!event) notFound()
+
+    // Single source of truth for door-staff authorization — resolves all three systems
+    // (legacy profile role, legacy door_staff table, organiser_team) instead of an ad-hoc check.
+    const ctx = await resolveDoorStaffContext(user.id)
+    if (!isEventAssigned(ctx, event.organiser_id)) redirect('/checkin')
 
     // Get total tickets and checked in count
     const { data: bookings } = await serviceClient

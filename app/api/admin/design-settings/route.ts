@@ -27,6 +27,25 @@ export async function POST(req: NextRequest) {
 
     const { settings } = await req.json() as { settings: Record<string, string> }
 
+    const VALID_DESIGN_KEYS = [
+        'design_color_accent',
+        'design_color_gold',
+        'design_color_success',
+        'design_color_text',
+        'design_color_muted',
+        'design_color_background',
+        'design_color_surface',
+        'design_color_card',
+        'design_color_border',
+        'design_font_heading',
+        'design_font_body',
+    ] as const
+
+    const invalidKeys = Object.keys(settings).filter(key => !VALID_DESIGN_KEYS.includes(key as typeof VALID_DESIGN_KEYS[number]))
+    if (invalidKeys.length > 0) {
+        return NextResponse.json({ error: `Invalid setting key(s): ${invalidKeys.join(', ')}` }, { status: 400 })
+    }
+
     const rows = Object.entries(settings).map(([key, value]) => ({
         key,
         value,

@@ -50,11 +50,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Event not found' }, { status: 404 })
     }
 
+    // ilike treats % and _ as wildcards — escape them so a crafted email can't match rows the
+    // organiser doesn't actually know the address for.
+    const emailLiteral = email.replace(/[\\%_]/g, (c) => `\\${c}`)
+
     // Check if a promoter profile already exists for this email
     const { data: existingUser } = await adminClient
         .from('profiles')
         .select('id')
-        .ilike('email', email)
+        .ilike('email', emailLiteral)
         .maybeSingle()
 
     let promoterId: string | null = null
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
             .from('promoter_event_assignments')
             .select('id')
             .eq('event_id', eventId)
-            .ilike('invited_email', email)
+            .ilike('invited_email', emailLiteral)
             .eq('status', 'invited')
             .maybeSingle()
         if (dupInvite) {

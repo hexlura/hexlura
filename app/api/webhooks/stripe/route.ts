@@ -197,6 +197,41 @@ export async function POST(req: NextRequest) {
                         console.error('Failed to send payout failed email:', err)
                     }
                 })()
+            } else {
+                // Not a payout-generated transfer — check the ad-hoc per-booking fallback
+                // transfer created in process-payment-success.ts when a sale fell through to a
+                // plain platform charge for an otherwise-connected organiser.
+                const { data: booking } = await supabase
+                    .from('bookings')
+                    .select('id, booking_ref, event_id')
+                    .eq('manual_transfer_id', transfer.id)
+                    .maybeSingle()
+
+                if (booking) {
+                    await supabase
+                        .from('bookings')
+                        .update({ needs_manual_payout: true })
+                        .eq('id', booking.id)
+
+                    const { data: adminUsers } = await supabase
+                        .from('profiles')
+                        .select('id')
+                        .eq('role', 'admin')
+
+                    if (adminUsers?.length) {
+                        await supabase.from('notifications').insert(
+                            adminUsers.map(a => ({
+                                user_id: a.id,
+                                type: 'payout_failed',
+                                title: 'Booking transfer reversed',
+                                body: `A Stripe transfer for booking ${booking.booking_ref} was reversed — flagged for manual payout.`,
+                                link: '/admin/payouts',
+                            }))
+                        )
+                    }
+
+                    console.log('Booking transfer reversed — flagged for manual payout:', booking.booking_ref)
+                }
             }
 
             console.log('Transfer failed — payout marked as failed:', transfer.id)

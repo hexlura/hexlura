@@ -169,6 +169,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         .from('promo_codes')
         .update(updates)
         .eq('id', params.id)
+        .eq('organiser_id', owned.organiserId)
         .select('id, code, discount_type, discount_value, min_order_pence, max_uses, uses_count, valid_from, valid_to, created_at, ticket_type_id, max_uses_per_customer, max_discount_pence, max_tickets')
         .single()
 
@@ -190,6 +191,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
         .from('promo_codes')
         .delete()
         .eq('id', params.id)
+        .eq('organiser_id', owned.organiserId)
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

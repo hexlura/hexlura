@@ -18,6 +18,11 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json() as { user_id: string }
     const { user_id } = body
+    if (!user_id) return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
+
+    const { data: targetProfile } = await adminClient.from('profiles').select('id, role').eq('id', user_id).maybeSingle()
+    if (!targetProfile) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    if (targetProfile.role === 'admin') return NextResponse.json({ error: 'Cannot impersonate an admin account' }, { status: 400 })
 
     const cookieStore = cookies()
     cookieStore.set('hexlura_impersonating', user_id, {

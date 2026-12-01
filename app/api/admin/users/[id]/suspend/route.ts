@@ -14,7 +14,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (!adminProfile || adminProfile.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const { reason } = await request.json() as { reason: string }
-    await adminClient.from('profiles').update({ is_suspended: true }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('profiles').update({ is_suspended: true }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to suspend user' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,

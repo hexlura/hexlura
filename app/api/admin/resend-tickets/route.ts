@@ -194,6 +194,16 @@ export async function GET(req: NextRequest) {
         attachments,
     })
 
+    // No Supabase session here (authenticated via ADMIN_SECRET bearer token, not a user login),
+    // so actor_id is left null — still worth a trail since this emails a real customer.
+    await supabase.from('audit_logs').insert({
+        actor_id: null,
+        action: 'resend_tickets',
+        entity_type: 'booking',
+        entity_id: booking.id,
+        metadata: { bookingRef: booking.booking_ref, buyerEmail, via: 'ADMIN_SECRET' },
+    })
+
     return NextResponse.json({
         ok: true,
         message: `Ticket confirmation resent to ${buyerEmail}`,

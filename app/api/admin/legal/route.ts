@@ -100,3 +100,63 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, version: created.version, published_at: created.published_at })
 }
+
+// PATCH — edit the CURRENT published version's content in place, without bumping its version.
+// For wording-only fixes that don't change obligations: publishing a new version force-logs-out
+// every organiser (terms_version mismatch), which a typo fix shouldn't trigger.
+export async function PATCH(request: NextRequest) {
+    const { user, error } = await requireAdmin()
+    if (!user) return error
+
+    const body = await request.json().catch(() => ({})) as { id?: string; content_html?: string }
+    const { id } = body
+    if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
+
+    const contentHtml = (body.content_html ?? '').trim()
+    if (contentHtml.length < 50) {
+        return NextResponse.json({ error: 'Content is too short to be a legal document' }, { status: 400 })
+    }
+    if (contentHtml.length > MAX_CONTENT_LENGTH) {
+        return NextResponse.json({ error: 'Content is too large' }, { status: 400 })
+    }
+
+    const adminClient = createAdminClient()
+
+    const { data: doc } = await adminClient
+        .from('legal_documents')
+        .select('id, doc_type, published_at')
+        .eq('id', id)
+        .single()
+    if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 })
+
+    // Only the current latest version for its doc_type may be edited in place — an older,
+    // already-superseded version staying untouched avoids silently rewriting acceptance history.
+    const { data: latest } = await adminClient
+        .from('legal_documents')
+        .select('id')
+        .eq('doc_type', doc.doc_type)
+        .order('published_at', { ascending: false })
+        .limit(1)
+        .single()
+    if (latest?.id !== id) {
+        return NextResponse.json({ error: 'Only the current published version can be edited in place' }, { status: 400 })
+    }
+
+    const { error: updateError } = await adminClient
+        .from('legal_documents')
+        .update({ content_html: contentHtml })
+        .eq('id', id)
+    if (updateError) {
+        return NextResponse.json({ error: updateError.message }, { status: 500 })
+    }
+
+    void logAuditAction({
+        actorId: user.id,
+        action: 'legal_document_edited_in_place',
+        entityType: 'legal_document',
+        entityId: id,
+        metadata: { doc_type: doc.doc_type, content_length: contentHtml.length },
+    })
+
+    return NextResponse.json({ success: true })
+}
