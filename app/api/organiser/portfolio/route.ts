@@ -60,12 +60,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ item: data })
 }
 
+const VALID_PATCH_FIELDS = ['type', 'url', 'thumbnail_url', 'caption', 'display_order'] as const
+
 export async function PATCH(req: NextRequest) {
     const { organiser } = await getOrganiser()
     if (!organiser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const body = await req.json()
-    const { id, ...fields } = body
+    const { id } = body
+    const fields: Record<string, unknown> = {}
+    for (const key of VALID_PATCH_FIELDS) {
+        if (key in body) fields[key] = body[key]
+    }
 
     const adminClient = createAdminClient()
     const { data, error } = await adminClient
