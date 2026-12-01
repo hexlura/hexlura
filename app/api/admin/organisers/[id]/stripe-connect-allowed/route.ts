@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logAuditAction } from '@/lib/audit'
+import { detachStripeAccount } from '@/lib/stripe-disconnect'
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -18,14 +19,21 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         return NextResponse.json({ error: 'allowed must be a boolean' }, { status: 400 })
     }
 
-    const updateRow: Record<string, boolean | string> = { stripe_connect_allowed: allowed }
     if (!allowed) {
-        // Revoking access — fall back to bank_transfer so the organiser isn't
-        // left selecting a payout method they're no longer permitted to use.
-        // Fee exemption is independent of Connect status, so it's untouched here.
-        updateRow.payout_method = 'bank_transfer'
+        // Revoking access must also clear stripe_account_id — checkout and process-payment-success
+        // key off it, not payout_method, so leaving it set keeps routing sales to the old account.
+        const { error } = await detachStripeAccount(adminClient, params.id, { revokeAccess: true })
+        if (error) {
+            console.error('Revoke Stripe Connect failed:', error)
+            return NextResponse.json({ error: 'Failed to revoke Stripe Connect' }, { status: 500 })
+        }
+    } else {
+        const { error } = await adminClient.from('organiser_profiles').update({ stripe_connect_allowed: true }).eq('id', params.id)
+        if (error) {
+            console.error('Allow Stripe Connect failed:', error)
+            return NextResponse.json({ error: 'Failed to allow Stripe Connect' }, { status: 500 })
+        }
     }
-    await adminClient.from('organiser_profiles').update(updateRow).eq('id', params.id)
 
     await logAuditAction({
         actorId: user.id,

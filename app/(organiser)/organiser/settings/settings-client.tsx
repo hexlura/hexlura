@@ -173,6 +173,7 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     const [bankAccountNumber, setBankAccountNumber] = useState(organiser.bank_account_number || '')
     const [payoutSaving, setPayoutSaving] = useState(false)
     const [payoutSaved, setPayoutSaved] = useState(false)
+    const [disconnecting, setDisconnecting] = useState(false)
 
     // ── Analytics ──────────────────────────────────────────────────────────
     const [metaPixelId, setMetaPixelId] = useState(organiser.meta_pixel_id || '')
@@ -274,6 +275,25 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             setErr('payout', 'Could not save your bank details. Please try again.')
         }
         setPayoutSaving(false)
+    }
+
+    async function switchToBank() {
+        if (!window.confirm('Switch to bank transfer? New ticket sales will no longer be paid to your Stripe account. Earnings from sales already paid via Stripe are not affected.')) return
+        setDisconnecting(true)
+        setErr('payout', '')
+        try {
+            const res = await fetch('/api/organiser/disconnect-stripe', { method: 'POST' })
+            const data = await res.json().catch(() => null) as { error?: string } | null
+            if (!res.ok) {
+                setErr('payout', data?.error || 'Could not switch your payout method. Please try again.')
+            } else {
+                router.refresh()
+            }
+        } catch (err) {
+            console.error('[Settings] Stripe disconnect failed:', err)
+            setErr('payout', 'Could not switch your payout method. Please try again.')
+        }
+        setDisconnecting(false)
     }
 
     async function saveAnalytics() {
@@ -616,6 +636,20 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
                                     <p className="text-xs text-muted mt-0.5">Stripe needs more information before payouts can be activated</p>
                                 </div>
                                 <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className="bg-accent text-white px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap text-center">Finish on Stripe</a>
+                            </div>
+                        )}
+
+                        {organiser.stripe_account_id && (
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-3">
+                                <p className="text-xs text-muted">Prefer bank transfer? Save your bank details below first, then switch.</p>
+                                <button
+                                    type="button"
+                                    onClick={switchToBank}
+                                    disabled={disconnecting}
+                                    className="text-warm-red text-xs font-semibold whitespace-nowrap disabled:opacity-60"
+                                >
+                                    {disconnecting ? 'Switching...' : 'Switch to bank transfer'}
+                                </button>
                             </div>
                         )}
                     </>
