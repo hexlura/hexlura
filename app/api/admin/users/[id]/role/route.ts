@@ -22,7 +22,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     const { data: currentProfile } = await adminClient.from('profiles').select('role').eq('id', params.id).single()
 
-    await adminClient.from('profiles').update({ role }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('profiles').update({ role }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to update role' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,

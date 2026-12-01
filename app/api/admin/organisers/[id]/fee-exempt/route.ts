@@ -24,7 +24,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         return NextResponse.json({ error: 'exempt must be a boolean' }, { status: 400 })
     }
 
-    await adminClient.from('organiser_profiles').update({ [field]: exempt }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('organiser_profiles').update({ [field]: exempt }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to update exemption' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,

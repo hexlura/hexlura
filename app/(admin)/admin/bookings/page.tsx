@@ -62,7 +62,7 @@ export default async function AdminBookingsPage({
             .range(offset, offset + pageSize - 1)
 
         if (searchParams.q) {
-            query = query.or(`booking_ref.ilike.%${searchParams.q}%`)
+            query = query.ilike('booking_ref', `%${searchParams.q.replace(/[\\%_]/g, m => '\\' + m)}%`)
         }
         if (searchParams.status && searchParams.status !== 'all') {
             query = query.eq('status', searchParams.status)

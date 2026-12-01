@@ -19,7 +19,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const { user, adminClient } = auth
 
     const { is_featured } = await request.json() as { is_featured: boolean }
-    await adminClient.from('events').update({ is_featured }).eq('id', params.id)
+    const { error: updateError } = await adminClient.from('events').update({ is_featured }).eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to update event' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,
@@ -39,10 +40,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const body = await request.json() as { is_featured: boolean; featured_order?: number }
     const { is_featured, featured_order } = body
 
-    await adminClient
+    const { error: updateError } = await adminClient
         .from('events')
         .update({ is_featured, featured_order: featured_order ?? 0 })
         .eq('id', params.id)
+    if (updateError) return NextResponse.json({ error: 'Failed to update event' }, { status: 500 })
 
     await logAuditAction({
         actorId: user.id,
