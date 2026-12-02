@@ -70,10 +70,14 @@ export default async function SystemStatusPage() {
         checkResend(),
     ])
 
-    const { data: cronRunsData } = await adminClient
+    const { data: cronRunsData, error: cronRunsError } = await adminClient
         .from('cron_runs')
         .select('job_name, last_run_at, last_status, detail')
         .order('job_name')
+
+    // Table may not exist yet if migration 089 hasn't been applied — degrade
+    // to "no run recorded" rather than throwing, but log so it's not silent.
+    if (cronRunsError) console.error('[system-status] cron_runs read failed:', cronRunsError.message)
 
     const cronRuns = (cronRunsData || []) as CronRunRow[]
 
