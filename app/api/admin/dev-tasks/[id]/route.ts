@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logAuditAction } from '@/lib/audit'
+import { isValidAttachments } from '@/lib/dev-tasks'
 
 const VALID_TYPES = ['bug', 'feature', 'change', 'question'] as const
 const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const
 const VALID_STATUSES = ['open', 'in_progress', 'done', 'wont_fix'] as const
 
 // Allowlisted fields only — never spread the request body into the update.
-const PATCHABLE_FIELDS = ['title', 'description', 'type', 'priority', 'status'] as const
+const PATCHABLE_FIELDS = ['title', 'description', 'type', 'priority', 'status', 'attachments'] as const
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -40,6 +41,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         }
         if ((field === 'title' || field === 'description') && typeof value !== 'string') {
             return NextResponse.json({ error: `${field} must be a string` }, { status: 400 })
+        }
+        if (field === 'attachments' && !isValidAttachments(value)) {
+            return NextResponse.json({ error: 'Invalid attachments' }, { status: 400 })
         }
         updates[field] = value
     }

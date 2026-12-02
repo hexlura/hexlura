@@ -12,7 +12,7 @@ export default async function DevTasksPage() {
 
     const { data, error } = await adminClient
         .from('dev_tasks')
-        .select('id, title, description, type, priority, status, created_at, updated_at, profiles(full_name)')
+        .select('id, title, description, type, priority, status, attachments, created_at, updated_at, profiles(full_name)')
         .order('created_at', { ascending: false })
 
     if (error) console.error('[dev-tasks] read failed:', error.message)

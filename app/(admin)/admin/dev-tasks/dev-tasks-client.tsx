@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+
+export type DevTaskAttachment = { url: string; type: 'image' | 'video'; name: string }
 
 export type DevTask = {
     id: string
@@ -10,6 +12,7 @@ export type DevTask = {
     type: 'bug' | 'feature' | 'change' | 'question'
     priority: 'low' | 'medium' | 'high' | 'urgent'
     status: 'open' | 'in_progress' | 'done' | 'wont_fix'
+    attachments: DevTaskAttachment[]
     created_at: string
     updated_at: string
     profiles: { full_name: string | null } | null
@@ -46,6 +49,49 @@ function timeAgo(iso: string) {
     return `${Math.floor(hours / 24)}d ago`
 }
 
+async function uploadFiles(files: FileList): Promise<DevTaskAttachment[]> {
+    const uploaded: DevTaskAttachment[] = []
+    for (const file of Array.from(files)) {
+        const formData = new FormData()
+        formData.append('file', file)
+        const res = await fetch('/api/admin/dev-tasks/upload', { method: 'POST', body: formData })
+        if (res.ok) {
+            const json = await res.json()
+            uploaded.push({ url: json.url, type: json.type, name: json.name })
+        }
+    }
+    return uploaded
+}
+
+function AttachmentGallery({ attachments, onRemove }: { attachments: DevTaskAttachment[]; onRemove?: (index: number) => void }) {
+    if (attachments.length === 0) return null
+    return (
+        <div className="grid grid-cols-3 gap-2 mb-3">
+            {attachments.map((a, i) => (
+                <div key={i} className="relative group rounded-xl overflow-hidden border border-border bg-background aspect-video">
+                    {a.type === 'video' ? (
+                        <video src={a.url} className="w-full h-full object-cover" controls />
+                    ) : (
+                        <a href={a.url} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={a.url} alt={a.name} className="w-full h-full object-cover" />
+                        </a>
+                    )}
+                    {onRemove && (
+                        <button
+                            onClick={() => onRemove(i)}
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-text/70 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                            type="button"
+                        >
+                            ✕
+                        </button>
+                    )}
+                </div>
+            ))}
+        </div>
+    )
+}
+
 export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
     const router = useRouter()
     const [tasks, setTasks] = useState(initialTasks)
@@ -53,7 +99,26 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
     const [detail, setDetail] = useState<DevTask | null>(null)
     const [saving, setSaving] = useState(false)
     const [creating, setCreating] = useState(false)
-    const [newForm, setNewForm] = useState({ title: '', description: '', type: 'bug' as DevTask['type'], priority: 'medium' as DevTask['priority'] })
+    const [uploading, setUploading] = useState(false)
+    const [newForm, setNewForm] = useState({ title: '', description: '', type: 'bug' as DevTask['type'], priority: 'medium' as DevTask['priority'], attachments: [] as DevTaskAttachment[] })
+    const newFileInput = useRef<HTMLInputElement>(null)
+    const detailFileInput = useRef<HTMLInputElement>(null)
+
+    async function handleNewFiles(files: FileList | null) {
+        if (!files || files.length === 0) return
+        setUploading(true)
+        const uploaded = await uploadFiles(files)
+        setNewForm(f => ({ ...f, attachments: [...f.attachments, ...uploaded] }))
+        setUploading(false)
+    }
+
+    async function handleDetailFiles(files: FileList | null) {
+        if (!files || files.length === 0 || !detail) return
+        setUploading(true)
+        const uploaded = await uploadFiles(files)
+        setDetail(d => (d ? { ...d, attachments: [...d.attachments, ...uploaded] } : d))
+        setUploading(false)
+    }
 
     async function handleCreate() {
         if (!newForm.title.trim()) return
@@ -66,7 +131,7 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
         setCreating(false)
         if (res.ok) {
             setNewOpen(false)
-            setNewForm({ title: '', description: '', type: 'bug', priority: 'medium' })
+            setNewForm({ title: '', description: '', type: 'bug', priority: 'medium', attachments: [] })
             router.refresh()
         }
     }
@@ -82,6 +147,7 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
                 type: updated.type,
                 priority: updated.priority,
                 status: updated.status,
+                attachments: updated.attachments,
             }),
         })
         setSaving(false)
@@ -127,6 +193,12 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
                                         <div className="flex items-center gap-1.5 mb-2">
                                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${TYPE_STYLE[t.type]}`}>{t.type}</span>
                                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${PRIORITY_STYLE[t.priority]}`}>{t.priority}</span>
+                                            {t.attachments?.length > 0 && (
+                                                <span className="text-[10px] font-semibold text-muted ml-auto flex items-center gap-0.5">
+                                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                                                    {t.attachments.length}
+                                                </span>
+                                            )}
                                         </div>
                                         <p className={`text-sm font-semibold leading-snug text-text ${t.status === 'done' ? 'line-through decoration-muted/50' : ''}`}>{t.title}</p>
                                         <p className="text-xs text-muted mt-2">{t.profiles?.full_name ?? 'Unknown'} · {timeAgo(t.created_at)}</p>
@@ -143,7 +215,7 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
 
             {newOpen && (
                 <div className="fixed inset-0 z-50 bg-text/45 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setNewOpen(false)}>
-                    <div className="bg-card rounded-2xl shadow-hover w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
+                    <div className="bg-card rounded-2xl shadow-hover w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="font-heading text-2xl text-text tracking-wide">NEW TASK</h2>
                             <button onClick={() => setNewOpen(false)} className="text-muted hover:text-text">✕</button>
@@ -196,12 +268,28 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
                                     </select>
                                 </div>
                             </div>
+                            <div>
+                                <label className="text-[11px] uppercase tracking-wider text-muted">Screenshots / recordings</label>
+                                <AttachmentGallery
+                                    attachments={newForm.attachments}
+                                    onRemove={i => setNewForm(f => ({ ...f, attachments: f.attachments.filter((_, idx) => idx !== i) }))}
+                                />
+                                <input ref={newFileInput} type="file" accept="image/*,video/*" multiple hidden onChange={e => handleNewFiles(e.target.files)} />
+                                <button
+                                    type="button"
+                                    onClick={() => newFileInput.current?.click()}
+                                    disabled={uploading}
+                                    className="w-full border border-dashed border-border rounded-xl py-2.5 text-xs font-semibold text-muted hover:bg-background transition disabled:opacity-60"
+                                >
+                                    {uploading ? 'Uploading…' : '+ Add image or video'}
+                                </button>
+                            </div>
                         </div>
                         <div className="flex gap-3 mt-6">
                             <button onClick={() => setNewOpen(false)} className="flex-1 border border-border rounded-xl py-2.5 text-sm font-semibold hover:bg-background transition">Cancel</button>
                             <button
                                 onClick={handleCreate}
-                                disabled={creating || !newForm.title.trim()}
+                                disabled={creating || uploading || !newForm.title.trim()}
                                 className="flex-1 bg-accent text-white rounded-xl py-2.5 text-sm font-semibold shadow-soft hover:brightness-105 transition disabled:opacity-60"
                             >
                                 {creating ? 'Creating…' : 'Create task'}
@@ -213,7 +301,7 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
 
             {detail && (
                 <div className="fixed inset-0 z-50 bg-text/45 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setDetail(null)}>
-                    <div className="bg-card rounded-2xl shadow-hover w-full max-w-xl p-6" onClick={e => e.stopPropagation()}>
+                    <div className="bg-card rounded-2xl shadow-hover w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="flex items-start justify-between mb-4 gap-4">
                             <div className="flex items-center gap-1.5">
                                 <select
@@ -249,8 +337,22 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
                             rows={4}
                             value={detail.description}
                             onChange={e => setDetail({ ...detail, description: e.target.value })}
-                            className="w-full text-sm text-muted leading-relaxed mb-5 bg-background border border-border rounded-xl px-3.5 py-2.5"
+                            className="w-full text-sm text-muted leading-relaxed mb-3 bg-background border border-border rounded-xl px-3.5 py-2.5"
                         />
+
+                        <AttachmentGallery
+                            attachments={detail.attachments}
+                            onRemove={i => setDetail(d => (d ? { ...d, attachments: d.attachments.filter((_, idx) => idx !== i) } : d))}
+                        />
+                        <input ref={detailFileInput} type="file" accept="image/*,video/*" multiple hidden onChange={e => handleDetailFiles(e.target.files)} />
+                        <button
+                            type="button"
+                            onClick={() => detailFileInput.current?.click()}
+                            disabled={uploading}
+                            className="w-full border border-dashed border-border rounded-xl py-2.5 text-xs font-semibold text-muted hover:bg-background transition disabled:opacity-60 mb-5"
+                        >
+                            {uploading ? 'Uploading…' : '+ Add image or video'}
+                        </button>
 
                         <div className="border-t border-border pt-4">
                             <label className="text-[11px] uppercase tracking-wider text-muted">Status</label>
@@ -272,7 +374,7 @@ export function DevTasksClient({ initialTasks }: { initialTasks: DevTask[] }) {
                             <button onClick={() => setDetail(null)} className="flex-1 border border-border rounded-xl py-2.5 text-sm font-semibold hover:bg-background transition">Close</button>
                             <button
                                 onClick={() => handleSave(detail)}
-                                disabled={saving}
+                                disabled={saving || uploading}
                                 className="flex-1 bg-accent text-white rounded-xl py-2.5 text-sm font-semibold shadow-soft hover:brightness-105 transition disabled:opacity-60"
                             >
                                 {saving ? 'Saving…' : 'Save changes'}
