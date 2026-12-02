@@ -52,6 +52,14 @@ export default async function AdminLayout({
         .eq('last_reply_by_admin', false)
         .not('status', 'in', '(resolved,closed)')
 
+    // Table may not exist yet if migration 090 hasn't been applied — degrade
+    // to a 0 badge rather than throwing, but log so it's not silent.
+    const { count: openDevTasksCount, error: devTasksError } = await serviceClient
+        .from('dev_tasks')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['open', 'in_progress'])
+    if (devTasksError) console.error('[AdminLayout] dev_tasks count failed:', devTasksError.message)
+
     const cookieStore = cookies()
     const impersonatingId = cookieStore.get('hexlura_impersonating')?.value ?? null
 
@@ -75,6 +83,7 @@ export default async function AdminLayout({
                 userId={user.id}
                 pendingOrganisers={pendingCount ?? 0}
                 openSupportTickets={openSupportCount ?? 0}
+                openDevTasks={openDevTasksCount ?? 0}
             />
             <main
                 className="flex-1 min-w-0 overflow-auto pb-24 lg:pb-0 lg:ml-64"

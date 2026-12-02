@@ -8,18 +8,19 @@ import { AdminBottomNav } from '@/components/layout/AdminBottomNav'
 import { NOTIFICATIONS_UPDATED_EVENT } from '@/components/notifications/NotificationsInbox'
 import { ENQUIRIES_UPDATED_EVENT } from '@/lib/contact'
 
-type BadgeKey = 'pendingOrganisers' | 'openSupportTickets' | 'unreadNotifications' | 'unreadEnquiries'
+type BadgeKey = 'pendingOrganisers' | 'openSupportTickets' | 'unreadNotifications' | 'unreadEnquiries' | 'openDevTasks'
 
 interface AdminSidebarProps {
     adminName: string
     userId: string
     pendingOrganisers: number
     openSupportTickets: number
+    openDevTasks: number
 }
 
 type IconKey =
     | 'dash' | 'users' | 'org' | 'promo' | 'events' | 'book' | 'trash' | 'chart' | 'card' | 'refund'
-    | 'mail' | 'bell' | 'help' | 'pin' | 'tag' | 'palette' | 'search' | 'doc' | 'toggle' | 'cog' | 'log' | 'pulse'
+    | 'mail' | 'bell' | 'help' | 'pin' | 'tag' | 'palette' | 'search' | 'doc' | 'toggle' | 'cog' | 'log' | 'pulse' | 'tasks'
 
 interface NavLink {
     href: string
@@ -52,6 +53,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     cog: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z" /></>,
     log: <path d="M4 6h16M4 12h16M4 18h10" />,
     pulse: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+    tasks: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>,
 }
 
 const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
@@ -95,12 +97,13 @@ const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
             { href: '/admin/page-controls', label: 'Page Controls', exact: false, icon: 'toggle' },
             { href: '/admin/settings', label: 'Settings', exact: false, icon: 'cog' },
             { href: '/admin/system-status', label: 'System Status', exact: false, icon: 'pulse' },
+            { href: '/admin/dev-tasks', label: 'Dev Tasks', exact: false, icon: 'tasks', badge: 'openDevTasks' },
             { href: '/admin/audit-log', label: 'Audit Log', exact: false, icon: 'log' },
         ],
     },
 ]
 
-export function AdminSidebar({ adminName, userId, pendingOrganisers, openSupportTickets }: AdminSidebarProps) {
+export function AdminSidebar({ adminName, userId, pendingOrganisers, openSupportTickets, openDevTasks }: AdminSidebarProps) {
     const [unreadNotifications, setUnreadNotifications] = useState(0)
     const [unreadEnquiries, setUnreadEnquiries] = useState(0)
 
@@ -145,6 +148,7 @@ export function AdminSidebar({ adminName, userId, pendingOrganisers, openSupport
         openSupportTickets,
         unreadNotifications,
         unreadEnquiries,
+        openDevTasks,
     }
     const pathname = usePathname()
     const router = useRouter()
