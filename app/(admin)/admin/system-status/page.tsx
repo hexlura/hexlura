@@ -41,19 +41,13 @@ async function checkStripeWebhooks(): Promise<ServiceCheck> {
 }
 
 async function checkResend(): Promise<ServiceCheck> {
-    const started = Date.now()
-    try {
-        if (!process.env.RESEND_API_KEY) return { name: 'Resend (email)', detail: 'RESEND_API_KEY not set', status: 'down' }
-        const res = await fetch('https://api.resend.com/domains', {
-            headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
-            cache: 'no-store',
-        })
-        const ms = Date.now() - started
-        if (!res.ok) return { name: 'Resend (email)', detail: `HTTP ${res.status}`, status: 'down', ms }
-        return { name: 'Resend (email)', detail: '28 templates, transactional', status: 'up', ms }
-    } catch (e) {
-        return { name: 'Resend (email)', detail: e instanceof Error ? e.message : 'Unreachable', status: 'down', ms: Date.now() - started }
-    }
+    // Production uses a sending-only Resend API key, which 401s on /domains
+    // and every other read endpoint — only POST /emails is in scope for it.
+    // There's no safe read-only ping for a sending-only key, so this reports
+    // "configured" rather than attempting a live call that would always read
+    // as down regardless of whether email sending actually works.
+    if (!process.env.RESEND_API_KEY) return { name: 'Resend (email)', detail: 'RESEND_API_KEY not set', status: 'down' }
+    return { name: 'Resend (email)', detail: '28 templates, transactional · configured', status: 'up' }
 }
 
 export default async function SystemStatusPage() {
