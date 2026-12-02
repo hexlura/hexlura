@@ -19,7 +19,7 @@ interface AdminSidebarProps {
 
 type IconKey =
     | 'dash' | 'users' | 'org' | 'promo' | 'events' | 'book' | 'trash' | 'chart' | 'card' | 'refund'
-    | 'mail' | 'bell' | 'help' | 'pin' | 'tag' | 'palette' | 'search' | 'doc' | 'toggle' | 'cog' | 'log'
+    | 'mail' | 'bell' | 'help' | 'pin' | 'tag' | 'palette' | 'search' | 'doc' | 'toggle' | 'cog' | 'log' | 'pulse'
 
 interface NavLink {
     href: string
@@ -51,6 +51,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     toggle: <><rect x="2" y="7" width="20" height="10" rx="5" /><circle cx="16" cy="12" r="2.5" /></>,
     cog: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z" /></>,
     log: <path d="M4 6h16M4 12h16M4 18h10" />,
+    pulse: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
 }
 
 const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
@@ -93,6 +94,7 @@ const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
             { href: '/admin/legal', label: 'Legal Pages', exact: false, icon: 'doc' },
             { href: '/admin/page-controls', label: 'Page Controls', exact: false, icon: 'toggle' },
             { href: '/admin/settings', label: 'Settings', exact: false, icon: 'cog' },
+            { href: '/admin/system-status', label: 'System Status', exact: false, icon: 'pulse' },
             { href: '/admin/audit-log', label: 'Audit Log', exact: false, icon: 'log' },
         ],
     },
