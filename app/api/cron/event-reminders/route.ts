@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendEventReminderEmails } from '@/lib/email'
+import { recordCronRun } from '@/lib/cron-runs'
 
 // Runs once daily at 09:00 UTC via Vercel Cron (Hobby plan limit: once per day).
 // Looks 23–47h ahead so it catches every event starting tomorrow regardless of time.
@@ -14,6 +15,7 @@ export async function GET(req: NextRequest) {
     // Off by default to save email quota. To turn back on: set REMINDERS_ENABLED=true in Vercel
     // and restore the /api/cron/event-reminders entry (0 9 * * *) in vercel.json.
     if (process.env.REMINDERS_ENABLED !== 'true') {
+        await recordCronRun('event-reminders', 'success', { disabled: true })
         return NextResponse.json({ reminders: 0, events: 0, disabled: true })
     }
 
@@ -34,10 +36,12 @@ export async function GET(req: NextRequest) {
 
     if (error) {
         console.error('[cron/event-reminders] query error:', error)
+        await recordCronRun('event-reminders', 'error', { message: error.message })
         return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
     if (!events?.length) {
+        await recordCronRun('event-reminders', 'success', { reminders: 0, events: 0 })
         return NextResponse.json({ reminders: 0, events: 0 })
     }
 
@@ -94,5 +98,6 @@ export async function GET(req: NextRequest) {
         console.log(`[cron/event-reminders] sent ${sent} reminders for "${event.title}"`)
     }
 
+    await recordCronRun('event-reminders', 'success', { reminders: totalSent, events: events.length })
     return NextResponse.json({ reminders: totalSent, events: events.length })
 }

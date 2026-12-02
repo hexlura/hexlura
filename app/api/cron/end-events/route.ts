@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { recordCronRun } from '@/lib/cron-runs'
 
 // Called by Vercel Cron every hour (see vercel.json).
 // Marks any published event whose end_at has passed as 'ended'.
@@ -22,9 +23,11 @@ export async function GET(req: NextRequest) {
 
     if (error) {
         console.error('[cron/end-events] Supabase error:', error)
+        await recordCronRun('end-events', 'error', { message: error.message })
         return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
     console.log(`[cron/end-events] Marked ${data?.length ?? 0} event(s) as ended`)
+    await recordCronRun('end-events', 'success', { ended: data?.length ?? 0 })
     return NextResponse.json({ ended: data?.length ?? 0, events: data })
 }
