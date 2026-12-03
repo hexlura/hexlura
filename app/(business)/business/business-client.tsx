@@ -14,7 +14,7 @@ import StickyStackCards from '@/components/sell-tickets/StickyStackCards'
 import ComparisonSection from '@/components/sell-tickets/ComparisonSection'
 import MidBanner from '@/components/sell-tickets/MidBanner'
 import CalculatorSection from '@/components/sell-tickets/CalculatorSection'
-import { SHOW_REVENUE_CALCULATOR } from '@/components/sell-tickets/flags'
+import { SHOW_COMPARISON, SHOW_PRICING, SHOW_REVENUE_CALCULATOR } from '@/components/sell-tickets/flags'
 import ProcessSection from '@/components/sell-tickets/ProcessSection'
 import FeaturesSection from '@/components/sell-tickets/FeaturesSection'
 import PricingSection from '@/components/sell-tickets/PricingSection'
@@ -429,7 +429,7 @@ export default function BusinessClient({
 
       <StickyStackCards />
 
-      <ComparisonSection />
+      {SHOW_COMPARISON && <ComparisonSection />}
 
       <MidBanner ctaHref={ctaHref} />
 
@@ -441,7 +441,7 @@ export default function BusinessClient({
 
       <FeaturesSection />
 
-      <PricingSection ctaHref={ctaHref} />
+      {SHOW_PRICING && <PricingSection ctaHref={ctaHref} />}
 
       <HexluraTableCanvas />
 

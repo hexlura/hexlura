@@ -5,3 +5,8 @@
 // payment/plan changes. To bring it back, set this to true — the section and its "The numbers" menu
 // link both follow it.
 export const SHOW_REVENUE_CALCULATOR = false
+
+// "The real cost" comparison table and the "Choose your arsenal" plan cards are hidden until the
+// payment/plan changes are decided. Set to true to bring either one back.
+export const SHOW_COMPARISON = false
+export const SHOW_PRICING = false
