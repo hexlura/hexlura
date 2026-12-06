@@ -81,6 +81,7 @@ export function DashboardClient({
     organiser, events, bookings, payouts, team, activity,
     revenueByEvent, bookingCountByEvent,
     lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
+    netProfitPence, stripeFeeFailures,
 }: {
     organiser: OrganiserDetail
     events: EventRow[]
@@ -93,6 +94,8 @@ export function DashboardClient({
     lifetimeTicketRevenuePence: number
     platformFeesCollectedPence: number
     owedManualPence: number
+    netProfitPence: number
+    stripeFeeFailures: number
 }) {
     const [tab, setTab] = useState<Tab>('Overview')
 
@@ -136,7 +139,7 @@ export function DashboardClient({
 
             {tab === 'Overview' && (
                 <>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-6">
                         <div className="bg-card rounded-2xl shadow-card p-5">
                             <p className="text-xs text-muted uppercase tracking-wider mb-2">Lifetime ticket revenue</p>
                             <p className="font-heading text-3xl">{formatPence(lifetimeTicketRevenuePence)}</p>
@@ -151,6 +154,13 @@ export function DashboardClient({
                             <p className="text-xs text-muted uppercase tracking-wider mb-2">Platform fees collected</p>
                             <p className="font-heading text-3xl">{formatPence(platformFeesCollectedPence)}</p>
                             <p className="text-xs text-muted mt-1">Booking + processing fee, all time</p>
+                        </div>
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Hexlura net profit</p>
+                            <p className="font-heading text-3xl text-warm-green">{formatPence(netProfitPence)}</p>
+                            <p className="text-xs text-muted mt-1">
+                                Fees minus Stripe&apos;s cut (live){stripeFeeFailures > 0 && <span className="text-warm-amberText"> · {stripeFeeFailures} lookup(s) failed, excluded</span>}
+                            </p>
                         </div>
                     </div>
 

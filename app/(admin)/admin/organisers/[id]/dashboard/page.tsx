@@ -1,8 +1,40 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { getStripe } from '@/lib/stripe'
+import type Stripe from 'stripe'
 import { redirect, notFound } from 'next/navigation'
 import { DashboardClient } from './dashboard-client'
+
+// Stripe's own processing fee isn't stored in our DB, so the real net-profit figure needs a
+// live lookup per payment intent. Fetched with bounded concurrency; a failed lookup is logged
+// and excluded (not treated as zero fee) so the total stays honest rather than silently wrong.
+async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feesPence: number; failures: number }> {
+    const stripe = getStripe()
+    const unique = Array.from(new Set(paymentIntentIds))
+    let feesPence = 0
+    let failures = 0
+    const CONCURRENCY = 8
+    for (let i = 0; i < unique.length; i += CONCURRENCY) {
+        const batch = unique.slice(i, i + CONCURRENCY)
+        const results = await Promise.all(batch.map(async (pi): Promise<number | null> => {
+            try {
+                const intent = await stripe.paymentIntents.retrieve(pi, { expand: ['latest_charge.balance_transaction'] })
+                const charge = intent.latest_charge as Stripe.Charge | null
+                const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null
+                return bt?.fee ?? 0
+            } catch (err) {
+                console.error(`Stripe fee lookup failed for ${pi}:`, err instanceof Error ? err.message : err)
+                return null
+            }
+        }))
+        for (const r of results) {
+            if (r === null) failures++
+            else feesPence += r
+        }
+    }
+    return { feesPence, failures }
+}
 
 export default async function AdminOrganiserDashboardPage({ params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -83,6 +115,12 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
         .filter(b => b.needs_manual_payout)
         .reduce((s, b) => s + netTicket(b), 0)
 
+    const paidPaymentIntentIds = confirmed
+        .filter(b => b.stripe_payment_intent_id?.startsWith('pi_'))
+        .map(b => b.stripe_payment_intent_id as string)
+    const { feesPence: stripeFeesPence, failures: stripeFeeFailures } = await sumStripeFeesPence(paidPaymentIntentIds)
+    const netProfitPence = platformFeesCollectedPence - stripeFeesPence
+
     const revenueByEvent: Record<string, number> = {}
     const bookingCountByEvent: Record<string, number> = {}
     for (const b of confirmed) {
@@ -115,6 +153,8 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
             lifetimeTicketRevenuePence={lifetimeTicketRevenuePence}
             platformFeesCollectedPence={platformFeesCollectedPence}
             owedManualPence={owedManualPence}
+            netProfitPence={netProfitPence}
+            stripeFeeFailures={stripeFeeFailures}
         />
     )
 }
