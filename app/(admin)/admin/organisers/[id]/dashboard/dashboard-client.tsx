@@ -80,7 +80,7 @@ const ACTION_LABELS: Record<string, string> = {
 export function DashboardClient({
     organiser, events, bookings, payouts, team, activity,
     revenueByEvent, bookingCountByEvent,
-    lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
+    grossCollectedPence, lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
     netProfitPence, stripeFeeFailures,
 }: {
     organiser: OrganiserDetail
@@ -91,6 +91,7 @@ export function DashboardClient({
     activity: ActivityRow[]
     revenueByEvent: Record<string, number>
     bookingCountByEvent: Record<string, number>
+    grossCollectedPence: number
     lifetimeTicketRevenuePence: number
     platformFeesCollectedPence: number
     owedManualPence: number
@@ -139,7 +140,12 @@ export function DashboardClient({
 
             {tab === 'Overview' && (
                 <>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-5 mb-6">
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Gross collected from customer</p>
+                            <p className="font-heading text-3xl">{formatPence(grossCollectedPence)}</p>
+                            <p className="text-xs text-muted mt-1">Ticket price + buyer-paid fees</p>
+                        </div>
                         <div className="bg-card rounded-2xl shadow-card p-5">
                             <p className="text-xs text-muted uppercase tracking-wider mb-2">Lifetime ticket revenue</p>
                             <p className="font-heading text-3xl">{formatPence(lifetimeTicketRevenuePence)}</p>

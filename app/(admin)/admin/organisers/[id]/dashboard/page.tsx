@@ -114,6 +114,7 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
     const owedManualPence = confirmed
         .filter(b => b.needs_manual_payout)
         .reduce((s, b) => s + netTicket(b), 0)
+    const grossCollectedPence = lifetimeTicketRevenuePence + platformFeesCollectedPence
 
     const paidPaymentIntentIds = confirmed
         .filter(b => b.stripe_payment_intent_id?.startsWith('pi_'))
@@ -150,6 +151,7 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
             activity={(activityData || []) as unknown as { action: string; created_at: string; metadata: Record<string, unknown> | null }[]}
             revenueByEvent={revenueByEvent}
             bookingCountByEvent={bookingCountByEvent}
+            grossCollectedPence={grossCollectedPence}
             lifetimeTicketRevenuePence={lifetimeTicketRevenuePence}
             platformFeesCollectedPence={platformFeesCollectedPence}
             owedManualPence={owedManualPence}
