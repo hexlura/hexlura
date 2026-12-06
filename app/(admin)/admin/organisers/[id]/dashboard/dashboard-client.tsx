@@ -50,7 +50,7 @@ interface ActivityRow {
 const fmt = (iso: string) =>
     new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-const TABS = ['Overview', 'Events', 'Bookings', 'Payouts', 'Team'] as const
+const TABS = ['Overview', 'Events', 'Bookings', 'Earnings & Payouts', 'Analytics', 'Team'] as const
 type Tab = typeof TABS[number]
 
 const EVENT_STATUS_STYLES: Record<string, string> = {
@@ -113,6 +113,12 @@ export function DashboardClient({
                     {!organiser.stripe_connect_allowed && (
                         <span className="text-[11px] font-bold tracking-wide bg-warm-amber/10 text-warm-amberText rounded-full px-3 py-1.5">Stripe Connect revoked</span>
                     )}
+                    <Link
+                        href={`/admin/organisers/${organiser.id}`}
+                        className="text-xs font-semibold border border-border bg-card rounded-xl px-3 py-2 hover:bg-background"
+                    >
+                        Edit account &rarr;
+                    </Link>
                 </div>
             </div>
 
@@ -256,7 +262,7 @@ export function DashboardClient({
                 </section>
             )}
 
-            {tab === 'Payouts' && (
+            {tab === 'Earnings & Payouts' && (
                 <section className="bg-card rounded-2xl shadow-card overflow-hidden">
                     <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
                         <h2 className="text-sm font-semibold">Payout history</h2>
@@ -294,6 +300,56 @@ export function DashboardClient({
                         </tbody>
                     </table>
                 </section>
+            )}
+
+            {tab === 'Analytics' && (
+                <>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Confirmed bookings</p>
+                            <p className="font-heading text-3xl">{bookings.filter(b => b.status === 'confirmed').length}</p>
+                        </div>
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Average booking value</p>
+                            <p className="font-heading text-3xl">
+                                {formatPence(
+                                    bookings.filter(b => b.status === 'confirmed').length > 0
+                                        ? Math.round(lifetimeTicketRevenuePence / bookings.filter(b => b.status === 'confirmed').length)
+                                        : 0,
+                                )}
+                            </p>
+                        </div>
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Events run</p>
+                            <p className="font-heading text-3xl">{events.length}</p>
+                        </div>
+                    </div>
+                    <section className="bg-card rounded-2xl shadow-card p-6">
+                        <h2 className="text-sm font-semibold mb-4">Revenue by event</h2>
+                        {events.length === 0 ? (
+                            <p className="text-sm text-muted">No events yet.</p>
+                        ) : (
+                            <div className="space-y-3">
+                                {events.map(e => {
+                                    const rev = revenueByEvent[e.id] ?? 0
+                                    const max = Math.max(1, ...events.map(ev => revenueByEvent[ev.id] ?? 0))
+                                    const pct = Math.max(4, Math.round((rev / max) * 100))
+                                    return (
+                                        <div key={e.id}>
+                                            <div className="flex items-center justify-between text-sm mb-1">
+                                                <span className="font-medium truncate">{e.title}</span>
+                                                <span className="text-muted">{formatPence(rev)} · {bookingCountByEvent[e.id] ?? 0} bookings</span>
+                                            </div>
+                                            <div className="h-2.5 rounded-full bg-background overflow-hidden">
+                                                <div className="h-full bg-accent rounded-full" style={{ width: `${pct}%` }} />
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        )}
+                    </section>
+                </>
             )}
 
             {tab === 'Team' && (
