@@ -81,8 +81,6 @@
       <!-- Tabs -->
       <div class="flex items-center gap-6 border-b border-border mb-6 overflow-x-auto text-sm">
         <button class="tab active px-1 py-3 shrink-0" data-tab="overview">Overview</button>
-        <button class="tab px-1 py-3 shrink-0" data-tab="events">Events</button>
-        <button class="tab px-1 py-3 shrink-0" data-tab="bookings">Bookings</button>
         <button class="tab px-1 py-3 shrink-0" data-tab="payouts">Earnings &amp; Payouts</button>
         <button class="tab px-1 py-3 shrink-0" data-tab="analytics">Analytics</button>
         <button class="tab px-1 py-3 shrink-0" data-tab="team">Team</button>
@@ -97,6 +95,68 @@
           <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Platform fees collected</p><p class="font-heading text-3xl">£12.85</p><p class="text-xs text-muted mt-1">Booking + processing fee</p></div>
           <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Hexlura net profit</p><p class="font-heading text-3xl text-green">£8.62</p><p class="text-xs text-muted mt-1">Fees minus Stripe's cut</p></div>
         </div>
+
+        <section class="bg-card rounded-2xl shadow-card overflow-hidden mb-6">
+          <div class="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Events — per-event breakdown</h2>
+            <span class="text-[11px] text-muted">Click a row to open that event's own page</span>
+          </div>
+          <table class="w-full text-sm">
+            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
+              <tr>
+                <th class="text-left px-5 py-3"></th>
+                <th class="text-left px-5 py-3">Event</th>
+                <th class="text-left px-5 py-3">Date</th>
+                <th class="text-left px-5 py-3">Status</th>
+                <th class="text-right px-5 py-3">Bookings</th>
+                <th class="text-right px-5 py-3">Gross collected</th>
+                <th class="text-right px-5 py-3">Ticket revenue</th>
+                <th class="text-right px-5 py-3">Platform fees</th>
+                <th class="text-right px-5 py-3">Net profit</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+
+              <tr class="cursor-pointer hover:bg-bg/60" onclick="location.href='organiser-event-detail.html?event=xmas'">
+                <td class="px-5 py-4 text-muted"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></td>
+                <td class="px-5 py-4 font-medium">MAZHA XMAS EPISODE</td>
+                <td class="px-5 py-4 text-muted">15 Dec 2026</td>
+                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-blue/10 text-blue rounded-full px-2.5 py-1">Published</span></td>
+                <td class="px-5 py-4 text-right">9</td>
+                <td class="px-5 py-4 text-right">£50.42</td>
+                <td class="px-5 py-4 text-right font-medium">£45.83</td>
+                <td class="px-5 py-4 text-right">£4.59</td>
+                <td class="px-5 py-4 text-right text-green font-medium">£3.08</td>
+              </tr>
+
+              <tr class="cursor-pointer hover:bg-bg/60" onclick="location.href='organiser-event-detail.html?event=mazha4'">
+                <td class="px-5 py-4 text-muted"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></td>
+                <td class="px-5 py-4 font-medium">Mazha episode 4</td>
+                <td class="px-5 py-4 text-muted">23 Nov 2026</td>
+                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-muted/15 text-muted rounded-full px-2.5 py-1">Ended</span></td>
+                <td class="px-5 py-4 text-right">12</td>
+                <td class="px-5 py-4 text-right">£132.15</td>
+                <td class="px-5 py-4 text-right font-medium">£123.89</td>
+                <td class="px-5 py-4 text-right">£8.26</td>
+                <td class="px-5 py-4 text-right text-green font-medium">£5.54</td>
+              </tr>
+
+            </tbody>
+            <tfoot class="border-t-2 border-border font-semibold bg-bg/60">
+              <tr>
+                <td class="px-5 py-3.5"></td>
+                <td class="px-5 py-3.5">Total</td>
+                <td class="px-5 py-3.5"></td>
+                <td class="px-5 py-3.5"></td>
+                <td class="px-5 py-3.5 text-right">21</td>
+                <td class="px-5 py-3.5 text-right">£182.57</td>
+                <td class="px-5 py-3.5 text-right">£169.72</td>
+                <td class="px-5 py-3.5 text-right">£12.85</td>
+                <td class="px-5 py-3.5 text-right text-green">£8.62</td>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
 
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
           <section class="bg-card rounded-2xl shadow-card p-6">
@@ -122,53 +182,6 @@
             </ul>
           </section>
         </div>
-      </div>
-
-      <!-- EVENTS -->
-      <div class="tabpanel" id="panel-events">
-        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
-          <table class="w-full text-sm">
-            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
-              <tr><th class="text-left px-5 py-3">Event</th><th class="text-left px-5 py-3">Venue</th><th class="text-left px-5 py-3">Date</th><th class="text-left px-5 py-3">Status</th><th class="text-right px-5 py-3">Bookings</th><th class="text-right px-5 py-3">Revenue</th></tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-              <tr class="hover:bg-bg/60">
-                <td class="px-5 py-4 font-medium">MAZHA XMAS EPISODE</td>
-                <td class="px-5 py-4 text-muted">Snoozebox Stratford</td>
-                <td class="px-5 py-4 text-muted">15 Dec 2026</td>
-                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-blue/10 text-blue rounded-full px-2.5 py-1">Published</span></td>
-                <td class="px-5 py-4 text-right">9</td>
-                <td class="px-5 py-4 text-right font-medium">£45.83</td>
-              </tr>
-              <tr class="hover:bg-bg/60">
-                <td class="px-5 py-4 font-medium">Mazha episode 4</td>
-                <td class="px-5 py-4 text-muted">Snoozebox</td>
-                <td class="px-5 py-4 text-muted">23 Nov 2026</td>
-                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-muted/15 text-muted rounded-full px-2.5 py-1">Ended</span></td>
-                <td class="px-5 py-4 text-right">12</td>
-                <td class="px-5 py-4 text-right font-medium">£123.89</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-      </div>
-
-      <!-- BOOKINGS -->
-      <div class="tabpanel" id="panel-bookings">
-        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
-          <table class="w-full text-sm">
-            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
-              <tr><th class="text-left px-5 py-3">Ref</th><th class="text-left px-5 py-3">Event</th><th class="text-right px-5 py-3">Ticket subtotal</th><th class="text-right px-5 py-3">Booking fee</th><th class="text-left px-5 py-3">Status</th><th class="text-left px-5 py-3">Payout route</th></tr>
-            </thead>
-            <tbody class="divide-y divide-border font-mono text-xs">
-              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-3BD127</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£30.00</td><td class="px-5 py-3.5 text-right">£3.00</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
-              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-2EA478</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.00</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-muted">Free ticket</td></tr>
-              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-76416D</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.80</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
-              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-7D1DAB</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.80</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
-              <tr class="hover:bg-bg/60 opacity-60"><td class="px-5 py-3.5 font-sans font-medium" colspan="6">… 17 more bookings</td></tr>
-            </tbody>
-          </table>
-        </section>
       </div>
 
       <!-- PAYOUTS -->

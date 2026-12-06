@@ -50,7 +50,7 @@ interface ActivityRow {
 const fmt = (iso: string) =>
     new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-const TABS = ['Overview', 'Events', 'Bookings', 'Earnings & Payouts', 'Analytics', 'Team'] as const
+const TABS = ['Overview', 'Earnings & Payouts', 'Analytics', 'Team'] as const
 type Tab = typeof TABS[number]
 
 const EVENT_STATUS_STYLES: Record<string, string> = {
@@ -79,7 +79,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function DashboardClient({
     organiser, events, bookings, payouts, team, activity,
-    revenueByEvent, bookingCountByEvent,
+    revenueByEvent, bookingCountByEvent, grossByEvent, feesByEvent, netProfitByEvent,
     grossCollectedPence, lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
     netProfitPence, stripeFeeFailures,
 }: {
@@ -91,6 +91,9 @@ export function DashboardClient({
     activity: ActivityRow[]
     revenueByEvent: Record<string, number>
     bookingCountByEvent: Record<string, number>
+    grossByEvent: Record<string, number>
+    feesByEvent: Record<string, number>
+    netProfitByEvent: Record<string, number>
     grossCollectedPence: number
     lifetimeTicketRevenuePence: number
     platformFeesCollectedPence: number
@@ -170,6 +173,71 @@ export function DashboardClient({
                         </div>
                     </div>
 
+                    <section className="bg-card rounded-2xl shadow-card overflow-hidden mb-6">
+                        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+                            <h2 className="text-sm font-semibold">Events — per-event breakdown</h2>
+                            <span className="text-[11px] text-muted">Click a row to open that event&apos;s own page</span>
+                        </div>
+                        <table className="w-full text-sm">
+                            <thead className="bg-background text-xs text-muted uppercase tracking-wide">
+                                <tr>
+                                    <th className="text-left px-5 py-3"></th>
+                                    <th className="text-left px-5 py-3">Event</th>
+                                    <th className="text-left px-5 py-3">Date</th>
+                                    <th className="text-left px-5 py-3">Status</th>
+                                    <th className="text-right px-5 py-3">Bookings</th>
+                                    <th className="text-right px-5 py-3">Gross collected</th>
+                                    <th className="text-right px-5 py-3">Ticket revenue</th>
+                                    <th className="text-right px-5 py-3">Platform fees</th>
+                                    <th className="text-right px-5 py-3">Net profit</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {events.length === 0 && (
+                                    <tr><td colSpan={9} className="px-5 py-6 text-center text-muted">No events.</td></tr>
+                                )}
+                                {events.map(e => (
+                                    <tr
+                                        key={e.id}
+                                        className="cursor-pointer hover:bg-background/60"
+                                        onClick={() => { window.location.href = `/admin/organisers/${organiser.id}/dashboard/events/${e.id}` }}
+                                    >
+                                        <td className="px-5 py-4 text-muted">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 18 6-6-6-6" /></svg>
+                                        </td>
+                                        <td className="px-5 py-4 font-medium">{e.title}</td>
+                                        <td className="px-5 py-4 text-muted">{fmt(e.start_at)}</td>
+                                        <td className="px-5 py-4">
+                                            <span className={`text-[11px] font-bold rounded-full px-2.5 py-1 ${EVENT_STATUS_STYLES[e.status] ?? 'bg-muted/15 text-muted'}`}>
+                                                {e.status}
+                                            </span>
+                                        </td>
+                                        <td className="px-5 py-4 text-right">{bookingCountByEvent[e.id] ?? 0}</td>
+                                        <td className="px-5 py-4 text-right">{formatPence(grossByEvent[e.id] ?? 0)}</td>
+                                        <td className="px-5 py-4 text-right font-medium">{formatPence(revenueByEvent[e.id] ?? 0)}</td>
+                                        <td className="px-5 py-4 text-right">{formatPence(feesByEvent[e.id] ?? 0)}</td>
+                                        <td className="px-5 py-4 text-right text-warm-green font-medium">{formatPence(netProfitByEvent[e.id] ?? 0)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            {events.length > 0 && (
+                                <tfoot className="border-t-2 border-border font-semibold bg-background/60">
+                                    <tr>
+                                        <td className="px-5 py-3.5" />
+                                        <td className="px-5 py-3.5">Total</td>
+                                        <td className="px-5 py-3.5" />
+                                        <td className="px-5 py-3.5" />
+                                        <td className="px-5 py-3.5 text-right">{bookings.filter(b => b.status === 'confirmed').length}</td>
+                                        <td className="px-5 py-3.5 text-right">{formatPence(grossCollectedPence)}</td>
+                                        <td className="px-5 py-3.5 text-right">{formatPence(lifetimeTicketRevenuePence)}</td>
+                                        <td className="px-5 py-3.5 text-right">{formatPence(platformFeesCollectedPence)}</td>
+                                        <td className="px-5 py-3.5 text-right text-warm-green">{formatPence(netProfitPence)}</td>
+                                    </tr>
+                                </tfoot>
+                            )}
+                        </table>
+                    </section>
+
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                         <section className="bg-card rounded-2xl shadow-card p-6">
                             <h2 className="text-sm font-semibold mb-4">Account</h2>
@@ -204,78 +272,6 @@ export function DashboardClient({
                         </section>
                     </div>
                 </>
-            )}
-
-            {tab === 'Events' && (
-                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
-                    <table className="w-full text-sm">
-                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
-                            <tr>
-                                <th className="text-left px-5 py-3">Event</th>
-                                <th className="text-left px-5 py-3">Venue</th>
-                                <th className="text-left px-5 py-3">Date</th>
-                                <th className="text-left px-5 py-3">Status</th>
-                                <th className="text-right px-5 py-3">Bookings</th>
-                                <th className="text-right px-5 py-3">Revenue</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                            {events.length === 0 && (
-                                <tr><td colSpan={6} className="px-5 py-6 text-center text-muted">No events.</td></tr>
-                            )}
-                            {events.map(e => (
-                                <tr key={e.id} className="hover:bg-background/60">
-                                    <td className="px-5 py-4 font-medium">{e.title}</td>
-                                    <td className="px-5 py-4 text-muted">{e.venue_name ?? '—'}</td>
-                                    <td className="px-5 py-4 text-muted">{fmt(e.start_at)}</td>
-                                    <td className="px-5 py-4">
-                                        <span className={`text-[11px] font-bold rounded-full px-2.5 py-1 ${EVENT_STATUS_STYLES[e.status] ?? 'bg-muted/15 text-muted'}`}>
-                                            {e.status}
-                                        </span>
-                                    </td>
-                                    <td className="px-5 py-4 text-right">{bookingCountByEvent[e.id] ?? 0}</td>
-                                    <td className="px-5 py-4 text-right font-medium">{formatPence(revenueByEvent[e.id] ?? 0)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </section>
-            )}
-
-            {tab === 'Bookings' && (
-                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
-                    <table className="w-full text-sm">
-                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
-                            <tr>
-                                <th className="text-left px-5 py-3">Ref</th>
-                                <th className="text-right px-5 py-3">Ticket subtotal</th>
-                                <th className="text-right px-5 py-3">Booking fee</th>
-                                <th className="text-left px-5 py-3">Status</th>
-                                <th className="text-left px-5 py-3">Payout route</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                            {bookings.length === 0 && (
-                                <tr><td colSpan={5} className="px-5 py-6 text-center text-muted">No bookings.</td></tr>
-                            )}
-                            {bookings.map(b => (
-                                <tr key={b.id} className="hover:bg-background/60">
-                                    <td className="px-5 py-3.5 font-mono text-xs">{b.booking_ref}</td>
-                                    <td className="px-5 py-3.5 text-right">{formatPence((b.ticket_subtotal_pence || 0) - (b.discount_pence || 0))}</td>
-                                    <td className="px-5 py-3.5 text-right">{formatPence(b.booking_fee_pence || 0)}</td>
-                                    <td className="px-5 py-3.5">
-                                        <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${b.status === 'confirmed' ? 'bg-warm-green/10 text-warm-green' : 'bg-muted/15 text-muted'}`}>
-                                            {b.status}
-                                        </span>
-                                    </td>
-                                    <td className="px-5 py-3.5 text-xs text-muted">
-                                        {!b.stripe_payment_intent_id?.startsWith('pi_') ? 'Free ticket' : b.needs_manual_payout ? 'Manual' : 'Auto (Connect)'}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </section>
             )}
 
             {tab === 'Earnings & Payouts' && (

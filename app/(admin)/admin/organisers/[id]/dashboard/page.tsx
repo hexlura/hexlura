@@ -9,10 +9,10 @@ import { DashboardClient } from './dashboard-client'
 // Stripe's own processing fee isn't stored in our DB, so the real net-profit figure needs a
 // live lookup per payment intent. Fetched with bounded concurrency; a failed lookup is logged
 // and excluded (not treated as zero fee) so the total stays honest rather than silently wrong.
-async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feesPence: number; failures: number }> {
+async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feeByPi: Map<string, number>; failures: number }> {
     const stripe = getStripe()
     const unique = Array.from(new Set(paymentIntentIds))
-    let feesPence = 0
+    const feeByPi = new Map<string, number>()
     let failures = 0
     const CONCURRENCY = 8
     for (let i = 0; i < unique.length; i += CONCURRENCY) {
@@ -28,12 +28,13 @@ async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feesPen
                 return null
             }
         }))
-        for (const r of results) {
+        batch.forEach((pi, idx) => {
+            const r = results[idx]
             if (r === null) failures++
-            else feesPence += r
-        }
+            else feeByPi.set(pi, r)
+        })
     }
-    return { feesPence, failures }
+    return { feeByPi, failures }
 }
 
 export default async function AdminOrganiserDashboardPage({ params }: { params: { id: string } }) {
@@ -119,14 +120,24 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
     const paidPaymentIntentIds = confirmed
         .filter(b => b.stripe_payment_intent_id?.startsWith('pi_'))
         .map(b => b.stripe_payment_intent_id as string)
-    const { feesPence: stripeFeesPence, failures: stripeFeeFailures } = await sumStripeFeesPence(paidPaymentIntentIds)
+    const { feeByPi, failures: stripeFeeFailures } = await sumStripeFeesPence(paidPaymentIntentIds)
+    const stripeFeesPence = Array.from(feeByPi.values()).reduce((s, f) => s + f, 0)
     const netProfitPence = platformFeesCollectedPence - stripeFeesPence
 
     const revenueByEvent: Record<string, number> = {}
     const bookingCountByEvent: Record<string, number> = {}
+    const grossByEvent: Record<string, number> = {}
+    const feesByEvent: Record<string, number> = {}
+    const netProfitByEvent: Record<string, number> = {}
     for (const b of confirmed) {
-        revenueByEvent[b.event_id] = (revenueByEvent[b.event_id] || 0) + netTicket(b)
+        const ticket = netTicket(b)
+        const fee = (b.booking_fee_pence || 0) + (b.order_processing_fee_pence || 0)
+        const stripeFee = b.stripe_payment_intent_id ? (feeByPi.get(b.stripe_payment_intent_id) || 0) : 0
+        revenueByEvent[b.event_id] = (revenueByEvent[b.event_id] || 0) + ticket
         bookingCountByEvent[b.event_id] = (bookingCountByEvent[b.event_id] || 0) + 1
+        grossByEvent[b.event_id] = (grossByEvent[b.event_id] || 0) + ticket + fee
+        feesByEvent[b.event_id] = (feesByEvent[b.event_id] || 0) + fee
+        netProfitByEvent[b.event_id] = (netProfitByEvent[b.event_id] || 0) + fee - stripeFee
     }
 
     type OrganiserDetail = {
@@ -151,6 +162,9 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
             activity={(activityData || []) as unknown as { action: string; created_at: string; metadata: Record<string, unknown> | null }[]}
             revenueByEvent={revenueByEvent}
             bookingCountByEvent={bookingCountByEvent}
+            grossByEvent={grossByEvent}
+            feesByEvent={feesByEvent}
+            netProfitByEvent={netProfitByEvent}
             grossCollectedPence={grossCollectedPence}
             lifetimeTicketRevenuePence={lifetimeTicketRevenuePence}
             platformFeesCollectedPence={platformFeesCollectedPence}
