@@ -1,0 +1,330 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { formatPence } from '@/lib/fees'
+
+type IdentityStatus = 'processing' | 'verified' | 'requires_input' | 'canceled' | null
+
+interface OrganiserDetail {
+    id: string; org_name: string; slug: string; organiser_type: string | null
+    stripe_account_id: string | null; stripe_connect_allowed: boolean
+    stripe_charges_enabled: boolean; stripe_payouts_enabled: boolean
+    payout_method: string; is_approved: boolean; is_suspended: boolean
+    booking_fee_exempt: boolean; processing_fee_exempt: boolean
+    identity_status: IdentityStatus
+    created_at: string; approved_at: string | null; user_id: string
+    bank_account_name: string | null; bank_sort_code: string | null; bank_account_number: string | null
+    profiles: { full_name: string | null; email: string | null } | null
+}
+
+interface EventRow {
+    id: string; title: string; slug: string; status: string
+    start_at: string; end_at: string | null; venue_name: string | null
+}
+
+interface BookingRow {
+    id: string; booking_ref: string; event_id: string; status: string
+    ticket_subtotal_pence: number | null; discount_pence: number | null
+    booking_fee_pence: number | null; order_processing_fee_pence: number | null
+    needs_manual_payout: boolean; stripe_payment_intent_id: string | null; created_at: string
+}
+
+interface PayoutRow {
+    id: string; event_id: string | null
+    gross_pence: number | null; fee_pence: number | null; net_pence: number | null
+    status: string; requested_at: string | null; paid_at: string | null; reference: string | null; created_at: string
+    event: { title?: string } | null
+}
+
+interface TeamRow {
+    id: string; privilege: string; status: string; invited_email: string
+    created_at: string; accepted_at: string | null
+    profile: { full_name: string | null; email: string | null } | null
+}
+
+interface ActivityRow {
+    action: string; created_at: string; metadata: Record<string, unknown> | null
+}
+
+const fmt = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const TABS = ['Overview', 'Events', 'Bookings', 'Payouts', 'Team'] as const
+type Tab = typeof TABS[number]
+
+const EVENT_STATUS_STYLES: Record<string, string> = {
+    published: 'bg-accent/10 text-accent',
+    ended: 'bg-muted/15 text-muted',
+    draft: 'bg-warm-amber/10 text-warm-amberText',
+    cancelled: 'bg-warm-red/10 text-warm-red',
+}
+
+const PAYOUT_STATUS_STYLES: Record<string, string> = {
+    pending: 'bg-warm-yellow/10 text-warm-yellowText',
+    requested: 'bg-warm-orange/10 text-warm-orangeText',
+    processing: 'bg-warm-orange/10 text-warm-orangeText',
+    paid: 'bg-warm-green/10 text-warm-green',
+    failed: 'bg-warm-red/10 text-warm-red',
+}
+
+const ACTION_LABELS: Record<string, string> = {
+    revoke_stripe_connect: 'Stripe Connect access revoked',
+    allow_stripe_connect: 'Stripe Connect access allowed',
+    grant_processing_fee_exempt: 'Processing fee exemption granted',
+    grant_booking_fee_exempt: 'Booking fee exemption granted',
+    start_identity_verification: 'Identity verification started',
+    update_bank_details: 'Bank details updated',
+}
+
+export function DashboardClient({
+    organiser, events, bookings, payouts, team, activity,
+    revenueByEvent, bookingCountByEvent,
+    lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
+}: {
+    organiser: OrganiserDetail
+    events: EventRow[]
+    bookings: BookingRow[]
+    payouts: PayoutRow[]
+    team: TeamRow[]
+    activity: ActivityRow[]
+    revenueByEvent: Record<string, number>
+    bookingCountByEvent: Record<string, number>
+    lifetimeTicketRevenuePence: number
+    platformFeesCollectedPence: number
+    owedManualPence: number
+}) {
+    const [tab, setTab] = useState<Tab>('Overview')
+
+    return (
+        <div className="max-w-7xl">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <Link href={`/admin/organisers/${organiser.id}`} className="text-xs text-accent hover:underline">&larr; Back to organiser</Link>
+                    <h1 className="font-heading text-4xl text-text tracking-wide mt-2">{organiser.org_name}</h1>
+                    <p className="text-muted text-sm mt-1">
+                        Viewing as admin · read-only · <span className="font-mono">{organiser.slug}</span>
+                    </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[11px] font-bold tracking-wide rounded-full px-3 py-1.5 ${organiser.identity_status === 'verified' ? 'bg-warm-green/10 text-warm-green' : 'bg-warm-amber/10 text-warm-amberText'}`}>
+                        {organiser.identity_status === 'verified' ? 'Identity verified' : `Identity: ${organiser.identity_status ?? 'unknown'}`}
+                    </span>
+                    {!organiser.stripe_connect_allowed && (
+                        <span className="text-[11px] font-bold tracking-wide bg-warm-amber/10 text-warm-amberText rounded-full px-3 py-1.5">Stripe Connect revoked</span>
+                    )}
+                </div>
+            </div>
+
+            <div className="flex items-center gap-6 border-b border-border mb-6 overflow-x-auto text-sm">
+                {TABS.map(t => (
+                    <button
+                        key={t}
+                        onClick={() => setTab(t)}
+                        className={`px-1 py-3 shrink-0 border-b-2 transition-colors ${tab === t ? 'border-accent font-semibold text-text' : 'border-transparent text-muted hover:text-text'}`}
+                    >
+                        {t}
+                    </button>
+                ))}
+            </div>
+
+            {tab === 'Overview' && (
+                <>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Lifetime ticket revenue</p>
+                            <p className="font-heading text-3xl">{formatPence(lifetimeTicketRevenuePence)}</p>
+                            <p className="text-xs text-muted mt-1">{bookings.filter(b => b.status === 'confirmed').length} confirmed bookings · {events.length} events</p>
+                        </div>
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Owed (manual payout)</p>
+                            <p className="font-heading text-3xl text-accent">{formatPence(owedManualPence)}</p>
+                            <p className="text-xs text-muted mt-1">{payouts.filter(p => p.status === 'pending').length} pending payout row(s)</p>
+                        </div>
+                        <div className="bg-card rounded-2xl shadow-card p-5">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Platform fees collected</p>
+                            <p className="font-heading text-3xl">{formatPence(platformFeesCollectedPence)}</p>
+                            <p className="text-xs text-muted mt-1">Booking + processing fee, all time</p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <section className="bg-card rounded-2xl shadow-card p-6">
+                            <h2 className="text-sm font-semibold mb-4">Account</h2>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div><p className="text-xs text-muted mb-0.5">Organiser</p><p className="font-medium">{organiser.profiles?.full_name ?? '—'}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Email</p><p className="font-medium">{organiser.profiles?.email ?? '—'}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Type</p><p className="font-medium">{organiser.organiser_type ?? '—'}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Joined</p><p className="font-medium">{fmt(organiser.created_at)}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Payout method</p><p className="font-medium capitalize">{organiser.payout_method.replace('_', ' ')}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Bank details</p><p className="font-medium">{organiser.bank_account_number ? `ending ····${String(organiser.bank_account_number).slice(-4)}` : <span className="text-accent">Not provided</span>}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Fee exemptions</p><p className="font-medium">{[organiser.booking_fee_exempt && 'Booking', organiser.processing_fee_exempt && 'Processing'].filter(Boolean).join(' + ') || 'None'}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Status</p><p className="font-medium">{organiser.is_suspended ? 'Suspended' : organiser.is_approved ? 'Approved' : 'Pending'}</p></div>
+                            </div>
+                        </section>
+                        <section className="bg-card rounded-2xl shadow-card p-6">
+                            <h2 className="text-sm font-semibold mb-3">Recent activity</h2>
+                            {activity.length === 0 ? (
+                                <p className="text-sm text-muted">No admin actions logged for this organiser.</p>
+                            ) : (
+                                <ul className="space-y-3 text-sm max-h-80 overflow-y-auto">
+                                    {activity.map((a, i) => (
+                                        <li key={i} className="flex items-start gap-3">
+                                            <span className="w-2 h-2 rounded-full bg-accent mt-1.5 shrink-0" />
+                                            <div>
+                                                <p className="font-medium">{ACTION_LABELS[a.action] ?? a.action}</p>
+                                                <p className="text-xs text-muted">{fmt(a.created_at)}</p>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+                    </div>
+                </>
+            )}
+
+            {tab === 'Events' && (
+                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
+                    <table className="w-full text-sm">
+                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
+                            <tr>
+                                <th className="text-left px-5 py-3">Event</th>
+                                <th className="text-left px-5 py-3">Venue</th>
+                                <th className="text-left px-5 py-3">Date</th>
+                                <th className="text-left px-5 py-3">Status</th>
+                                <th className="text-right px-5 py-3">Bookings</th>
+                                <th className="text-right px-5 py-3">Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {events.length === 0 && (
+                                <tr><td colSpan={6} className="px-5 py-6 text-center text-muted">No events.</td></tr>
+                            )}
+                            {events.map(e => (
+                                <tr key={e.id} className="hover:bg-background/60">
+                                    <td className="px-5 py-4 font-medium">{e.title}</td>
+                                    <td className="px-5 py-4 text-muted">{e.venue_name ?? '—'}</td>
+                                    <td className="px-5 py-4 text-muted">{fmt(e.start_at)}</td>
+                                    <td className="px-5 py-4">
+                                        <span className={`text-[11px] font-bold rounded-full px-2.5 py-1 ${EVENT_STATUS_STYLES[e.status] ?? 'bg-muted/15 text-muted'}`}>
+                                            {e.status}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-4 text-right">{bookingCountByEvent[e.id] ?? 0}</td>
+                                    <td className="px-5 py-4 text-right font-medium">{formatPence(revenueByEvent[e.id] ?? 0)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
+
+            {tab === 'Bookings' && (
+                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
+                    <table className="w-full text-sm">
+                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
+                            <tr>
+                                <th className="text-left px-5 py-3">Ref</th>
+                                <th className="text-right px-5 py-3">Ticket subtotal</th>
+                                <th className="text-right px-5 py-3">Booking fee</th>
+                                <th className="text-left px-5 py-3">Status</th>
+                                <th className="text-left px-5 py-3">Payout route</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {bookings.length === 0 && (
+                                <tr><td colSpan={5} className="px-5 py-6 text-center text-muted">No bookings.</td></tr>
+                            )}
+                            {bookings.map(b => (
+                                <tr key={b.id} className="hover:bg-background/60">
+                                    <td className="px-5 py-3.5 font-mono text-xs">{b.booking_ref}</td>
+                                    <td className="px-5 py-3.5 text-right">{formatPence((b.ticket_subtotal_pence || 0) - (b.discount_pence || 0))}</td>
+                                    <td className="px-5 py-3.5 text-right">{formatPence(b.booking_fee_pence || 0)}</td>
+                                    <td className="px-5 py-3.5">
+                                        <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${b.status === 'confirmed' ? 'bg-warm-green/10 text-warm-green' : 'bg-muted/15 text-muted'}`}>
+                                            {b.status}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-3.5 text-xs text-muted">
+                                        {!b.stripe_payment_intent_id?.startsWith('pi_') ? 'Free ticket' : b.needs_manual_payout ? 'Manual' : 'Auto (Connect)'}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
+
+            {tab === 'Payouts' && (
+                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+                        <h2 className="text-sm font-semibold">Payout history</h2>
+                        <span className="text-[11px] text-muted">Fee column shown — hidden on the organiser&apos;s own view</span>
+                    </div>
+                    <table className="w-full text-sm">
+                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
+                            <tr>
+                                <th className="text-left px-5 py-3">Event</th>
+                                <th className="text-right px-5 py-3">Gross</th>
+                                <th className="text-right px-5 py-3">Fee withheld</th>
+                                <th className="text-right px-5 py-3">Net to organiser</th>
+                                <th className="text-left px-5 py-3">Status</th>
+                                <th className="text-left px-5 py-3">Reference</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {payouts.length === 0 && (
+                                <tr><td colSpan={6} className="px-5 py-6 text-center text-muted">No payout records.</td></tr>
+                            )}
+                            {payouts.map(p => (
+                                <tr key={p.id} className="hover:bg-background/60">
+                                    <td className="px-5 py-4 font-medium">{p.event?.title ?? '—'}</td>
+                                    <td className="px-5 py-4 text-right">{formatPence(p.gross_pence || 0)}</td>
+                                    <td className="px-5 py-4 text-right text-muted">{formatPence(p.fee_pence || 0)}</td>
+                                    <td className="px-5 py-4 text-right font-medium">{formatPence(p.net_pence || 0)}</td>
+                                    <td className="px-5 py-4">
+                                        <span className={`text-[11px] font-bold rounded-full px-2.5 py-1 ${PAYOUT_STATUS_STYLES[p.status] ?? 'bg-muted/15 text-muted'}`}>
+                                            {p.status}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-4 text-xs text-muted max-w-xs truncate" title={p.reference ?? ''}>{p.reference ?? '—'}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
+
+            {tab === 'Team' && (
+                <section className="bg-card rounded-2xl shadow-card overflow-hidden">
+                    <table className="w-full text-sm">
+                        <thead className="bg-background text-xs text-muted uppercase tracking-wide">
+                            <tr>
+                                <th className="text-left px-5 py-3">Name</th>
+                                <th className="text-left px-5 py-3">Email</th>
+                                <th className="text-left px-5 py-3">Privilege</th>
+                                <th className="text-left px-5 py-3">Status</th>
+                                <th className="text-left px-5 py-3">Added</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                            {team.length === 0 && (
+                                <tr><td colSpan={5} className="px-5 py-6 text-center text-muted">No team members.</td></tr>
+                            )}
+                            {team.map(t => (
+                                <tr key={t.id} className="hover:bg-background/60">
+                                    <td className="px-5 py-4 font-medium">{t.profile?.full_name ?? '—'}</td>
+                                    <td className="px-5 py-4 text-muted">{t.profile?.email ?? t.invited_email}</td>
+                                    <td className="px-5 py-4 capitalize">{t.privilege.replace('_', ' ')}</td>
+                                    <td className="px-5 py-4 capitalize">{t.status}</td>
+                                    <td className="px-5 py-4 text-muted">{fmt(t.created_at)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
+        </div>
+    )
+}

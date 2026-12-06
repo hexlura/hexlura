@@ -125,12 +125,20 @@ export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: O
                 </div>
             )}
 
-            <div className="mb-8">
-                <Link href="/admin/organisers" className="text-xs text-accent hover:underline">&larr; Back to organisers</Link>
-                <h1 className="font-heading text-4xl text-text tracking-wide mt-2">{organiser.org_name}</h1>
-                <p className="text-muted text-sm mt-1">
-                    {organiser.profiles?.full_name ?? '—'} · {organiser.profiles?.email ?? '—'}
-                </p>
+            <div className="mb-8 flex items-start justify-between gap-4">
+                <div>
+                    <Link href="/admin/organisers" className="text-xs text-accent hover:underline">&larr; Back to organisers</Link>
+                    <h1 className="font-heading text-4xl text-text tracking-wide mt-2">{organiser.org_name}</h1>
+                    <p className="text-muted text-sm mt-1">
+                        {organiser.profiles?.full_name ?? '—'} · {organiser.profiles?.email ?? '—'}
+                    </p>
+                </div>
+                <Link
+                    href={`/admin/organisers/${organiser.id}/dashboard`}
+                    className="text-xs font-semibold border border-border bg-card rounded-xl px-3 py-2 hover:bg-background shrink-0"
+                >
+                    View Dashboard &rarr;
+                </Link>
             </div>
 
             <div className="bg-card shadow-card rounded-2xl p-6 mb-6">

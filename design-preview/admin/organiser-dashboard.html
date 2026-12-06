@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hexlura Admin — Organiser Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    colors: { bg:'#FAF6F3', card:'#FFFFFF', border:'#F1E7E2', text:'#1A0E0C', muted:'#6B5D56', accent:'#E63950', orange:'#FF7A3D', amber:'#F5A623', yellow:'#F5C518', green:'#1B9C63', blue:'#3B6FD4', amberText:'#9C6900', yellowText:'#8C6A00' },
+    fontFamily: { heading:['"Bebas Neue"','sans-serif'], sans:['"DM Sans"','sans-serif'], mono:['"JetBrains Mono"','monospace'] },
+    boxShadow: { soft:'0 2px 12px rgba(60,20,10,0.05)', card:'0 6px 24px -4px rgba(60,20,10,0.08)', hover:'0 12px 36px -6px rgba(60,20,10,0.14)', glow:'0 10px 34px -6px rgba(230,57,80,0.4)' },
+  } } }
+</script>
+<style>
+  body { background: radial-gradient(1200px 500px at 90% -10%, rgba(255,122,61,0.10), transparent), radial-gradient(900px 400px at -10% 0%, rgba(230,57,80,0.07), transparent), #FAF6F3; }
+  .navlink.active { background:#1A0E0C; color:#fff; box-shadow:0 6px 18px -4px rgba(26,14,12,0.35); }
+  .tab { color:#6B5D56; border-bottom:2px solid transparent; }
+  .tab.active { color:#1A0E0C; border-color:#E63950; font-weight:600; }
+  .tabpanel { display:none; }
+  .tabpanel.active { display:block; }
+  ::-webkit-scrollbar { width:8px; height:8px; } ::-webkit-scrollbar-thumb { background:#F1E7E2; border-radius:8px; }
+</style>
+</head>
+<body class="font-sans text-text">
+<div class="flex min-h-screen">
+  <aside class="w-64 shrink-0 bg-white/80 backdrop-blur border-r border-border hidden lg:flex flex-col sticky top-0 h-screen">
+    <div class="px-7 pt-5 pb-3 shrink-0">
+      <p class="font-heading text-2xl text-accent tracking-wider">HEXLURA<sup class="text-[0.45em] align-super tracking-normal">®</sup></p>
+      <p class="text-[11px] font-semibold uppercase tracking-widest text-muted mt-0.5">Admin Portal</p>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-5 pb-4 text-sm">
+      <p class="text-[10px] font-bold tracking-[0.15em] text-muted/80 px-3 pt-4 pb-1.5">MAIN</p>
+      <a href="dashboard.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+      <a href="users.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 8.5a3 3 0 1 1 3.2 3M21.5 20c0-2.8-2-5-4.5-5.6"/></svg>Users</a>
+      <a href="organisers.html" class="navlink active font-medium flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/></svg>Organisers<span class="ml-auto text-[10px] font-bold bg-white text-text rounded-full px-1.5 py-0.5 min-w-[18px] text-center">3</span></a>
+      <a href="promoters.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>Promoters</a>
+      <a href="events.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Events</a>
+      <a href="bookings.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4zM4 12h10M4 16h16M4 20h10"/></svg>Bookings</a>
+      <p class="text-[10px] font-bold tracking-[0.15em] text-muted/80 px-3 pt-4 pb-1.5">FINANCE</p>
+      <a href="financials.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-5 3 3 5-7"/></svg>Financials</a>
+      <a href="payouts.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/></svg>Payouts</a>
+      <a href="refunds.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.6 6.3"/><path d="M3 21v-5h5"/></svg>Refunds</a>
+      <p class="text-[10px] font-bold tracking-[0.15em] text-muted/80 px-3 pt-4 pb-1.5">PLATFORM</p>
+      <a href="settings.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/></svg>Settings</a>
+      <a href="audit-log.html" class="navlink text-muted hover:bg-bg flex items-center gap-3 px-3 py-2 rounded-xl transition-colors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Audit Log</a>
+    </nav>
+    <div class="shrink-0 px-5 py-4 border-t border-border flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange to-accent flex items-center justify-center text-white text-xs font-bold">AD</div>
+      <div class="leading-tight min-w-0 flex-1"><p class="text-xs font-semibold truncate">Aghil Raj</p><p class="text-[10px] text-muted">Administrator</p></div>
+      <a href="#" title="Sign out" class="text-muted hover:text-accent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></a>
+    </div>
+  </aside>
+
+  <main class="flex-1 min-w-0">
+    <div class="sticky top-0 z-10 bg-bg/80 backdrop-blur border-b border-border px-6 lg:px-10 py-3.5 flex items-center justify-between gap-4">
+      <p class="lg:hidden font-heading text-2xl text-accent tracking-wider">HEXLURA<sup class="text-[0.45em] align-super tracking-normal">®</sup></p>
+      <div class="relative hidden md:block w-80"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><input placeholder="Search users, events, bookings…" class="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm placeholder:text-muted" /></div>
+      <div class="flex items-center gap-3 ml-auto">
+        <span class="text-[11px] font-bold tracking-wider text-accent bg-accent/10 rounded-full px-3 py-1.5">ADMIN</span>
+      </div>
+    </div>
+
+    <div class="p-6 lg:p-10 max-w-[1400px]">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
+        <div>
+          <p class="text-xs mb-1"><a href="organisers.html" class="text-accent font-semibold hover:underline">← Back to organisers</a></p>
+          <h1 class="font-heading text-4xl tracking-wide">SOT EVENTS</h1>
+          <p class="text-muted text-sm mt-1">Viewing as admin · read-only · <span class="font-mono">sot-events-v9ee</span></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold tracking-wide bg-green/10 text-green rounded-full px-3 py-1.5">Identity verified</span>
+          <span class="text-[11px] font-bold tracking-wide bg-amber/10 text-amberText rounded-full px-3 py-1.5">Stripe Connect revoked</span>
+          <a href="organiser-detail.html" class="text-xs font-semibold border border-border bg-card rounded-xl px-3 py-2 hover:bg-bg">Edit account →</a>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex items-center gap-6 border-b border-border mb-6 overflow-x-auto text-sm">
+        <button class="tab active px-1 py-3 shrink-0" data-tab="overview">Overview</button>
+        <button class="tab px-1 py-3 shrink-0" data-tab="events">Events</button>
+        <button class="tab px-1 py-3 shrink-0" data-tab="bookings">Bookings</button>
+        <button class="tab px-1 py-3 shrink-0" data-tab="payouts">Earnings &amp; Payouts</button>
+        <button class="tab px-1 py-3 shrink-0" data-tab="analytics">Analytics</button>
+        <button class="tab px-1 py-3 shrink-0" data-tab="team">Team</button>
+      </div>
+
+      <!-- OVERVIEW -->
+      <div class="tabpanel active" id="panel-overview">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-6">
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Lifetime ticket revenue</p><p class="font-heading text-3xl">£169.72</p><p class="text-xs text-muted mt-1">21 bookings · 2 events</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Owed (pending payout)</p><p class="font-heading text-3xl text-accent">£123.89</p><p class="text-xs text-muted mt-1">1 pending payout row</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Platform fees collected</p><p class="font-heading text-3xl">£12.85</p><p class="text-xs text-muted mt-1">Booking + processing fee</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Hexlura net profit</p><p class="font-heading text-3xl text-green">£8.62</p><p class="text-xs text-muted mt-1">Fees minus Stripe's cut</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <section class="bg-card rounded-2xl shadow-card p-6">
+            <h2 class="text-sm font-semibold mb-4">Account</h2>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+              <div><p class="text-xs text-muted mb-0.5">Organiser</p><p class="font-medium">SOT Events</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Contact email</p><p class="font-medium">owner@sotevents.co.uk</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Type</p><p class="font-medium">Event company</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Joined</p><p class="font-medium">4 Nov 2026</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Payout method</p><p class="font-medium">Bank transfer</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Bank details</p><p class="font-medium text-accent">Not provided</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Fee exemptions</p><p class="font-medium">Processing fee exempt</p></div>
+              <div><p class="text-xs text-muted mb-0.5">Status</p><p class="font-medium">Approved</p></div>
+            </div>
+          </section>
+          <section class="bg-card rounded-2xl shadow-card p-6">
+            <h2 class="text-sm font-semibold mb-3">Recent activity</h2>
+            <ul class="space-y-3 text-sm">
+              <li class="flex items-start gap-3"><span class="w-2 h-2 rounded-full bg-green mt-1.5 shrink-0"></span><div><p class="font-medium">Identity marked verified</p><p class="text-xs text-muted">6 Dec 2026 · manual override by admin</p></div></li>
+              <li class="flex items-start gap-3"><span class="w-2 h-2 rounded-full bg-accent mt-1.5 shrink-0"></span><div><p class="font-medium">12 Stripe transfers reversed — £123.89 pulled back to platform balance</p><p class="text-xs text-muted">5 Dec 2026</p></div></li>
+              <li class="flex items-start gap-3"><span class="w-2 h-2 rounded-full bg-amber mt-1.5 shrink-0"></span><div><p class="font-medium">Stripe Connect access revoked</p><p class="text-xs text-muted">23 Nov 2026 · admin action</p></div></li>
+              <li class="flex items-start gap-3"><span class="w-2 h-2 rounded-full bg-muted mt-1.5 shrink-0"></span><div><p class="font-medium">Organiser approved</p><p class="text-xs text-muted">4 Nov 2026</p></div></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- EVENTS -->
+      <div class="tabpanel" id="panel-events">
+        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
+              <tr><th class="text-left px-5 py-3">Event</th><th class="text-left px-5 py-3">Venue</th><th class="text-left px-5 py-3">Date</th><th class="text-left px-5 py-3">Status</th><th class="text-right px-5 py-3">Bookings</th><th class="text-right px-5 py-3">Revenue</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr class="hover:bg-bg/60">
+                <td class="px-5 py-4 font-medium">MAZHA XMAS EPISODE</td>
+                <td class="px-5 py-4 text-muted">Snoozebox Stratford</td>
+                <td class="px-5 py-4 text-muted">15 Dec 2026</td>
+                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-blue/10 text-blue rounded-full px-2.5 py-1">Published</span></td>
+                <td class="px-5 py-4 text-right">9</td>
+                <td class="px-5 py-4 text-right font-medium">£45.83</td>
+              </tr>
+              <tr class="hover:bg-bg/60">
+                <td class="px-5 py-4 font-medium">Mazha episode 4</td>
+                <td class="px-5 py-4 text-muted">Snoozebox</td>
+                <td class="px-5 py-4 text-muted">23 Nov 2026</td>
+                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-muted/15 text-muted rounded-full px-2.5 py-1">Ended</span></td>
+                <td class="px-5 py-4 text-right">12</td>
+                <td class="px-5 py-4 text-right font-medium">£123.89</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- BOOKINGS -->
+      <div class="tabpanel" id="panel-bookings">
+        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
+              <tr><th class="text-left px-5 py-3">Ref</th><th class="text-left px-5 py-3">Event</th><th class="text-right px-5 py-3">Ticket subtotal</th><th class="text-right px-5 py-3">Booking fee</th><th class="text-left px-5 py-3">Status</th><th class="text-left px-5 py-3">Payout route</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border font-mono text-xs">
+              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-3BD127</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£30.00</td><td class="px-5 py-3.5 text-right">£3.00</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
+              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-2EA478</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.00</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-muted">Free ticket</td></tr>
+              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-76416D</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.80</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
+              <tr class="hover:bg-bg/60"><td class="px-5 py-3.5 font-sans font-medium">HXL-7D1DAB</td><td class="px-5 py-3.5 font-sans text-muted">Mazha episode 4</td><td class="px-5 py-3.5 text-right">£7.99</td><td class="px-5 py-3.5 text-right">£0.80</td><td class="px-5 py-3.5 font-sans"><span class="text-[11px] font-bold bg-green/10 text-green rounded-full px-2 py-0.5">Confirmed</span></td><td class="px-5 py-3.5 font-sans text-amberText">Manual (reversed)</td></tr>
+              <tr class="hover:bg-bg/60 opacity-60"><td class="px-5 py-3.5 font-sans font-medium" colspan="6">… 17 more bookings</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- PAYOUTS -->
+      <div class="tabpanel" id="panel-payouts">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+          <div class="bg-card rounded-2xl shadow-card p-6"><p class="text-xs text-muted uppercase tracking-wider mb-2">This Month</p><p class="font-heading text-4xl">£45.83</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-6"><p class="text-xs text-muted uppercase tracking-wider mb-2">Last 30 Days</p><p class="font-heading text-4xl">£169.72</p></div>
+          <div class="bg-gradient-to-br from-accent to-orange rounded-2xl shadow-glow p-6 text-white"><p class="text-xs uppercase tracking-wider mb-2 opacity-90">Total Earned</p><p class="font-heading text-4xl">£169.72</p></div>
+        </div>
+        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Payout history</h2>
+            <span class="text-[11px] text-muted">Fees shown — hidden on the organiser's own view</span>
+          </div>
+          <table class="w-full text-sm">
+            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
+              <tr><th class="text-left px-5 py-3">Event</th><th class="text-right px-5 py-3">Gross</th><th class="text-right px-5 py-3">Hexlura fee</th><th class="text-right px-5 py-3">Net to organiser</th><th class="text-left px-5 py-3">Status</th><th class="text-left px-5 py-3">Reference</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr class="hover:bg-bg/60">
+                <td class="px-5 py-4 font-medium">Mazha episode 4</td>
+                <td class="px-5 py-4 text-right">£123.89</td>
+                <td class="px-5 py-4 text-right text-muted">£0.00</td>
+                <td class="px-5 py-4 text-right font-medium">£123.89</td>
+                <td class="px-5 py-4"><span class="text-[11px] font-bold bg-amber/10 text-amberText rounded-full px-2.5 py-1">Pending</span></td>
+                <td class="px-5 py-4 text-xs text-muted">Reversed 5 Dec: Connect transfers pulled back after Stripe access revoked</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div class="tabpanel" id="panel-analytics">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Tickets sold</p><p class="font-heading text-3xl">21</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Conversion (views → booking)</p><p class="font-heading text-3xl">4.1%</p></div>
+          <div class="bg-card rounded-2xl shadow-card p-5"><p class="text-xs text-muted uppercase tracking-wider mb-2">Avg order value</p><p class="font-heading text-3xl">£12.11</p></div>
+        </div>
+        <section class="bg-card rounded-2xl shadow-card p-6">
+          <h2 class="text-sm font-semibold mb-4">Sales over time</h2>
+          <div class="h-48 rounded-xl bg-bg border border-border flex items-end gap-2 p-4">
+            <div class="w-full bg-accent/70 rounded-t" style="height:20%"></div>
+            <div class="w-full bg-accent/70 rounded-t" style="height:35%"></div>
+            <div class="w-full bg-accent/70 rounded-t" style="height:15%"></div>
+            <div class="w-full bg-accent/70 rounded-t" style="height:55%"></div>
+            <div class="w-full bg-accent/70 rounded-t" style="height:30%"></div>
+            <div class="w-full bg-accent rounded-t" style="height:90%"></div>
+            <div class="w-full bg-accent/40 rounded-t" style="height:10%"></div>
+          </div>
+          <p class="text-xs text-muted mt-3">Same chart component as the organiser's own analytics page, re-pointed at this organiser's data (admin-only, read-only).</p>
+        </section>
+      </div>
+
+      <!-- TEAM -->
+      <div class="tabpanel" id="panel-team">
+        <section class="bg-card rounded-2xl shadow-card overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-bg text-xs text-muted uppercase tracking-wide">
+              <tr><th class="text-left px-5 py-3">Name</th><th class="text-left px-5 py-3">Email</th><th class="text-left px-5 py-3">Privilege</th><th class="text-left px-5 py-3">Added</th></tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr class="hover:bg-bg/60"><td class="px-5 py-4 font-medium">Priya N.</td><td class="px-5 py-4 text-muted">priya@sotevents.co.uk</td><td class="px-5 py-4"><span class="text-[11px] font-bold bg-blue/10 text-blue rounded-full px-2.5 py-1">Co-organiser</span></td><td class="px-5 py-4 text-muted">10 Nov 2026</td></tr>
+              <tr class="hover:bg-bg/60"><td class="px-5 py-4 font-medium">Door Team A</td><td class="px-5 py-4 text-muted">door1@sotevents.co.uk</td><td class="px-5 py-4"><span class="text-[11px] font-bold bg-muted/15 text-muted rounded-full px-2.5 py-1">Door staff</span></td><td class="px-5 py-4 text-muted">20 Nov 2026</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) { x.classList.remove('active'); });
+      document.querySelectorAll('.tabpanel').forEach(function (p) { p.classList.remove('active'); });
+      t.classList.add('active');
+      document.getElementById('panel-' + t.dataset.tab).classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>
