@@ -157,10 +157,10 @@ function IconChevron() {
 
 export default function SellTicketsDemoClient({ ctaHref }: { ctaHref: string }) {
   const steps = [
-    { num: '01', icon: <IconUser />, title: 'CREATE ACCOUNT', desc: 'Sign up free in seconds. No credit card required. Instant organiser access.' },
+    { num: '01', icon: <IconUser />, title: 'CREATE ACCOUNT', desc: 'Sign up in seconds. No credit card required. Instant organiser access.' },
     { num: '02', icon: <IconStripe />, title: 'SET UP PAYOUTS', desc: 'Connect your bank account via Stripe when you\'re ready to receive payments. Simple, secure, takes 2 minutes.' },
     { num: '03', icon: <IconCalendar />, title: 'CREATE YOUR EVENT', desc: 'Add your event details, upload a banner, set ticket types and prices. Go live instantly.' },
-    { num: '04', icon: <IconPayout />, title: 'GET PAID', desc: 'Sell tickets. We handle payments. You receive 100% of face value 2 business days after your event.' },
+    { num: '04', icon: <IconPayout />, title: 'GET PAID', desc: 'Sell tickets. Each sale is credited to your Stripe account as the buyer pays — or request a manual withdrawal, released within 2 days of your request.' },
   ]
 
   const featureGroups = [
@@ -196,7 +196,7 @@ export default function SellTicketsDemoClient({ ctaHref }: { ctaHref: string }) 
       label: 'Payments & Support',
       color: '#3B82F6',
       items: [
-        { icon: <IconBank />, title: 'Fast Payouts', desc: 'Receive your earnings 2 business days after your event ends, directly to your bank.' },
+        { icon: <IconBank />, title: 'Fast Payouts', desc: 'Get paid as you sell via Stripe Connect, or request a manual payout released within 2 days of your request.' },
         { icon: <IconShield />, title: 'Secure Stripe Payments', desc: 'PCI-compliant checkout with Stripe Elements — no card data touches our servers.' },
         { icon: <IconHeadset />, title: 'Organiser Support', desc: 'Real humans on email and support tickets when you need help.' },
       ],
@@ -204,7 +204,7 @@ export default function SellTicketsDemoClient({ ctaHref }: { ctaHref: string }) 
   ]
 
   const testimonials = [
-    { quote: 'Hexlura made selling tickets for our club night ridiculously simple. Setup took 10 minutes and payouts hit our account 2 days after the event.', name: 'DJ Marcus T', role: 'Club Night Organiser, Manchester', initials: 'MT' },
+    { quote: 'Hexlura made selling tickets for our club night ridiculously simple. Setup took 10 minutes and our payout request was in our account within 2 days.', name: 'DJ Marcus T', role: 'Club Night Organiser, Manchester', initials: 'MT' },
     { quote: 'Finally a UK platform that doesn\'t take a cut of our ticket revenue. The organiser dashboard is clean and the QR check-in works perfectly.', name: 'Sarah K', role: 'Event Company, London', initials: 'SK' },
     { quote: 'We switched from Eventbrite and saved hundreds in fees. The clean design matches our brand perfectly and our customers love it.', name: 'Raj P', role: 'Festival Organiser, Birmingham', initials: 'RP' },
   ]
@@ -212,7 +212,7 @@ export default function SellTicketsDemoClient({ ctaHref }: { ctaHref: string }) 
   const faqs = [
     { q: 'Is it really free to host events on Hexlura?', a: 'Yes. There\'s no setup fee and no monthly subscription. You only ever deal in ticket revenue — the platform fee is added on top of the ticket price and paid by the buyer, not deducted from you.' },
     { q: 'How much does the buyer pay in fees?', a: 'A small booking fee (a percentage of the ticket price, with a minimum and maximum cap) is added at checkout. It\'s shown to the buyer before they pay — you keep 100% of your ticket price.' },
-    { q: 'When do I get paid?', a: 'Payouts are released 2 business days after your event ends, straight to the bank account you connect via Stripe.' },
+    { q: 'When do I get paid?', a: 'Each sale is credited to your own Stripe account as the buyer pays. Prefer a manual payout instead? Request a withdrawal and it’s released within 2 days of your request.' },
     { q: 'How does check-in work on the day?', a: 'Every ticket gets a unique QR code. Use the built-in door scanner on any phone or tablet — no extra hardware or app download required. You can also give check-in-only access to door staff.' },
     { q: 'Can I offer discounts or group tickets?', a: 'Yes — create promo codes (fixed or percentage) for early birds, press or VIPs, and sell group packages that generate an individual QR code per attendee.' },
     { q: 'What if I need help setting up my event?', a: 'Our support team is reachable by email and support ticket, and we publish an organiser guide covering setup, payouts and check-in best practice.' },

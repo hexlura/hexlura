@@ -60,7 +60,7 @@ export default function StatsSection() {
                             <p className="text-hexyellow text-3xl md:text-4xl font-black mb-1">
                                 <Counter target={2} suffix=" DAYS" />
                             </p>
-                            <p className="font-mono text-xs tracking-widest text-gray-400 uppercase">Payout After Event</p>
+                            <p className="font-mono text-xs tracking-widest text-gray-400 uppercase">Payout After Request</p>
                         </div>
                         <div>
                             <p className="text-hexyellow text-3xl md:text-4xl font-black mb-1">

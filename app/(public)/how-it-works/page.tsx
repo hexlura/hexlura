@@ -24,7 +24,7 @@ const ORGANISER_STEPS: Step[] = [
     { title: 'Create your event', body: 'Add your event details, upload a banner, set ticket types and prices.' },
     { title: 'Share and sell', body: 'Your event goes live instantly. Share your event link and start selling tickets.' },
     { title: 'Manage attendees', body: 'Use your organiser dashboard to track sales, manage attendees, and check in guests on the door using our QR scanner.' },
-    { title: 'Get paid', body: 'Receive your payout 2 business days after your event ends.' },
+    { title: 'Get paid', body: 'Each sale is credited to your own Stripe account as the buyer pays. Prefer a manual payout instead? Request a withdrawal and it’s released within 2 days of your request.' },
 ]
 
 function Steps({ steps, circle }: { steps: Step[]; circle: string }) {

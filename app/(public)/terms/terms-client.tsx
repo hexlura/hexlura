@@ -186,8 +186,8 @@ export default function TermsClient() {
                     <p style={subStyle}>6.2 Payouts to Organisers are processed as follows:</p>
                     <ul style={{ paddingLeft: '24px', margin: '0 0 16px' }}>
                         {[
-                            'Payouts are initiated 2 business days after the Event end date',
-                            'Payouts are made via Stripe Connect to the Organiser\'s connected bank account',
+                            'Where the Organiser has connected Stripe Connect, each sale is credited to the Organiser\'s own Stripe account as the buyer pays',
+                            'Where a manual payout is requested instead, it is released within 2 business days of the request',
                             'Booking fees are charged to ticket buyers in addition to the ticket price and are not deducted from Organiser proceeds. Organisers receive 100% of the ticket face value, less any discounts the Organiser has applied',
                             'Hexlura reserves the right to withhold or delay payouts where fraud is suspected or disputes are outstanding',
                         ].map(item => <li key={item} style={liStyle}>{item}</li>)}
