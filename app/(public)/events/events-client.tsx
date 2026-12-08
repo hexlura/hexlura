@@ -10,6 +10,47 @@ import { CATEGORIES } from '@/lib/config/categories'
 
 const CITIES = ['Any', 'London', 'Manchester', 'Birmingham', 'Leeds', 'Glasgow', 'Edinburgh', 'Bristol', 'Liverpool', 'Cardiff', 'Belfast']
 
+// UK (Europe/London) offset in minutes from UTC at the given instant, accounting for BST.
+function ukOffsetMinutes(date: Date): number {
+  const asUtc = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }))
+  const asUk = new Date(date.toLocaleString('en-US', { timeZone: 'Europe/London' }))
+  return (asUk.getTime() - asUtc.getTime()) / 60000
+}
+
+// UTC instant for a UK wall-clock date/time (y-m-d, hh:mm, local to Europe/London).
+function ukWallClockToUtc(y: number, m: number, d: number, hh: number, mm: number, offsetMinutes: number): Date {
+  return new Date(Date.UTC(y, m, d, hh, mm) - offsetMinutes * 60000)
+}
+
+function ukDateParts(date: Date): { y: number; m: number; d: number; weekday: number } {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short',
+  })
+  const parts = fmt.formatToParts(date)
+  const get = (type: string) => parts.find(p => p.type === type)?.value || ''
+  const weekdayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+  return { y: parseInt(get('year'), 10), m: parseInt(get('month'), 10) - 1, d: parseInt(get('day'), 10), weekday: weekdayMap[get('weekday')] ?? 0 }
+}
+
+// today = UK 00:00–23:59
+function ukTodayBounds(now: Date): { start: string; end: string } {
+  const offset = ukOffsetMinutes(now)
+  const { y, m, d } = ukDateParts(now)
+  const start = ukWallClockToUtc(y, m, d, 0, 0, offset)
+  const end = ukWallClockToUtc(y, m, d + 1, 0, 0, offset)
+  return { start: start.toISOString(), end: end.toISOString() }
+}
+
+// weekend = Fri 17:00 – Sun 23:59 UK, the current/upcoming one
+function ukWeekendBounds(now: Date): { start: string; end: string } {
+  const offset = ukOffsetMinutes(now)
+  const { y, m, d, weekday } = ukDateParts(now)
+  const fridayOffset = weekday === 6 ? -1 : weekday === 0 ? -2 : 5 - weekday
+  const start = ukWallClockToUtc(y, m, d + fridayOffset, 17, 0, offset)
+  const end = ukWallClockToUtc(y, m, d + fridayOffset + 3, 0, 0, offset)
+  return { start: start.toISOString(), end: end.toISOString() }
+}
+
 function FilterIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -50,6 +91,7 @@ export default function BrowseEventsClient() {
   const maxPrice = parseInt(searchParams.get('maxPrice') || '500', 10)
   const postcodeParam = searchParams.get('postcode') || ''
   const radiusParam = parseInt(searchParams.get('radius') || '10', 10)
+  const dateFilter = searchParams.get('date') || ''
 
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
@@ -112,6 +154,14 @@ export default function BrowseEventsClient() {
       if (minPrice > 0) q = q.gte('ticket_types.price_pence', minPrice * 100)
       if (maxPrice < 500) q = q.lte('ticket_types.price_pence', maxPrice * 100)
 
+      if (dateFilter === 'today') {
+        const { start, end } = ukTodayBounds(new Date())
+        q = q.gte('start_at', start).lt('start_at', end)
+      } else if (dateFilter === 'weekend') {
+        const { start, end } = ukWeekendBounds(new Date())
+        q = q.gte('start_at', start).lt('start_at', end)
+      }
+
       if (sort === 'popular') {
         q = q.order('created_at', { ascending: false })
       } else {
@@ -152,7 +202,7 @@ export default function BrowseEventsClient() {
     }
 
     fetchEvents()
-  }, [query, category, location, sort, minPrice, maxPrice, postcodeParam, radiusParam])
+  }, [query, category, location, sort, minPrice, maxPrice, postcodeParam, radiusParam, dateFilter])
 
   const activeFilterCount =
     (query ? 1 : 0) +
