@@ -119,7 +119,8 @@ function friendlyDbError(error: { code?: string; message?: string } | null | und
     if (!error) return `${action} failed — please try again`
     if (error.code === '23505') return `${action} failed: this event slug is already taken by another event. Change the Event Slug in section 02 and try again.`
     if (error.code === '42501' || (error.message || '').includes('row-level security')) return PERMISSION_MSG
-    return `${action} failed: ${error.message || 'unexpected error'}. Your changes have NOT been saved.`
+    if (error.code === '23502') return `${action} failed: a required field (such as the start date) is still empty. Fill it in and try again.`
+    return `${action} failed — please try again. Your changes have NOT been saved.`
 }
 
 const BANNER_MAX_ORIGINAL_BYTES = 15 * 1024 * 1024
@@ -288,13 +289,15 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
 
     // Auto-save every 30 seconds — drafts only. A live event must never change under buyers
     // because a half-finished edit happened to be auto-saved; those go out via "Save changes".
+    // Needs a start date too — events.start_at is NOT NULL, and saving before it's set
+    // produced a raw Postgres constraint-violation message on screen (DEV-27).
     useEffect(() => {
         if (!isDraft) return
         autoSaveRef.current = setInterval(() => {
-            if (title) saveDraft()
+            if (title && startAt) saveDraft()
         }, 30000)
         return () => { if (autoSaveRef.current) clearInterval(autoSaveRef.current) }
-    }, [isDraft, title, description, tickets, saveDraft])
+    }, [isDraft, title, startAt, description, tickets, saveDraft])
 
     const bannerUnsaved = JSON.stringify(bannerImages) !== savedBannersRef.current
 
