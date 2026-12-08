@@ -51,7 +51,7 @@ export default async function HomePage() {
     const now = new Date().toISOString();
     const weekAhead = new Date(Date.now() + 7 * 86400000).toISOString();
 
-    const [{ count: thisWeekCount }, { data: eventsRaw }, { data: citiesRaw }, { data: categoriesRaw }, { data: featuredRaw }, { data: partnersRaw }, pageControls, listingFees, homeTheme] = await Promise.all([
+    const [{ count: thisWeekCount }, { data: upcomingRaw }, { data: endedRaw }, { data: citiesRaw }, { data: categoriesRaw }, { data: featuredRaw }, { data: partnersRaw }, pageControls, listingFees, homeTheme] = await Promise.all([
         supabase
             .from('events')
             .select('id', { count: 'exact', head: true })
@@ -62,9 +62,16 @@ export default async function HomePage() {
         supabase
             .from('events')
             .select('*, ticket_types(*)')
-            .in('status', ['published', 'ended'])
+            .eq('status', 'published')
             .eq('is_unlisted', false)
+            .or(`end_at.gte.${now},end_at.is.null`)
             .order('start_at', { ascending: true }),
+        supabase
+            .from('events')
+            .select('*, ticket_types(*)')
+            .eq('status', 'ended')
+            .eq('is_unlisted', false)
+            .order('start_at', { ascending: false }),
         supabase
             .from('cities')
             .select('*')
@@ -98,7 +105,7 @@ export default async function HomePage() {
 
     const upcomingEventsVisible = isSectionVisible(pageControls, HOME_SECTION_KEYS.UPCOMING_EVENTS);
 
-    const events = (eventsRaw || []) as Event[];
+    const events = [...(upcomingRaw || []), ...(endedRaw || [])] as Event[];
     const cities = (citiesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const categories = (categoriesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const partners = (partnersRaw || []).filter(p => !!p.image_url) as Array<{ name: string; image_url: string }>;
