@@ -303,24 +303,24 @@ export default function CheckoutFlow() {
     const labelClass = 'text-xs font-semibold text-muted mb-1.5 block'
 
     return (
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6">
             {/* Progress indicator */}
-            <div className="flex items-center justify-center gap-4 pb-8">
+            <div className="flex items-center justify-center gap-1.5 sm:gap-4 pb-8">
                 {STEP_LABELS.map((label, i) => {
                     const isActive = currentStep === i
                     const isComplete = i < currentStep
                     return (
-                        <div key={label} className="flex items-center gap-4">
-                            {i > 0 && <div className="w-10 h-px bg-border" />}
-                            <div className="flex items-center gap-2">
-                                <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                        <div key={label} className="flex items-center gap-1.5 sm:gap-4 min-w-0">
+                            {i > 0 && <div className="w-4 sm:w-10 h-px bg-border shrink-0" />}
+                            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                                <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
                                     isComplete ? 'bg-warm-green text-white' :
                                     isActive ? 'bg-accent text-white' :
                                     'bg-border text-muted'
                                 }`}>
                                     {isComplete ? '✓' : i + 1}
                                 </span>
-                                <span className={`text-sm ${isActive || isComplete ? 'font-semibold' : 'font-medium text-muted'}`}>{label}</span>
+                                <span className={`text-xs sm:text-sm truncate ${isActive || isComplete ? 'font-semibold' : 'font-medium text-muted'}`}>{label}</span>
                             </div>
                         </div>
                     )
