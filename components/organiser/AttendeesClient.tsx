@@ -43,10 +43,16 @@ export function AttendeesClient({ eventId, eventTitle, attendees, ticketTypes }:
         if (attendee.checkedIn || checkingIn.has(attendee.id)) return
         setCheckingIn(prev => new Set(prev).add(attendee.id))
         try {
+            // attendee.id is synthetic — `${booking_item.id}-${idx}`, one row per physical
+            // attendee in a group ticket (lib/organiser-attendees.ts) — so it's never a real
+            // booking_items.id. The API's `.eq('id', ...)` on that string always missed,
+            // which is why every scan here failed with "not found in system" (DEV-26).
+            // UUIDs are a fixed 36 characters, so the real id is always the first 36.
+            const realBookingItemId = attendee.id.slice(0, 36)
             const res = await fetch('/api/checkin', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ booking_item_id: attendee.id, event_id: eventId }),
+                body: JSON.stringify({ booking_item_id: realBookingItemId, event_id: eventId }),
             })
             const data = await res.json()
             if (data.success) {
