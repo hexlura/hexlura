@@ -458,7 +458,7 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
                     </div>
                     <div className="sm:col-span-2">
                         <label className={labelClass}>Cover Photo</label>
-                        <div className="relative h-32 rounded-xl overflow-hidden border border-border mb-3 bg-gradient-to-br from-warm-orange to-accent">
+                        <div className="relative aspect-[3/1] max-h-32 rounded-xl overflow-hidden border border-border mb-3 bg-gradient-to-br from-warm-orange to-accent">
                             {coverUrl && <Image src={coverUrl} alt="Cover" fill sizes="(min-width: 1024px) 70vw, 100vw" className="object-cover" />}
                             {!coverUrl && <span className="absolute inset-0 flex items-center justify-center text-xs text-white/80">No cover photo</span>}
                         </div>
