@@ -136,6 +136,7 @@ export default async function OrganiserProfilePage({ params }: { params: { slug:
         .select('*', { count: 'exact', head: true })
         .eq('organiser_id', organiser.id)
         .eq('is_unlisted', false)
+        .in('status', ['published', 'ended'])
 
     // Follower count
     const { count: followerCount } = await supabase
