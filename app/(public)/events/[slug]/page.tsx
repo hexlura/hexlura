@@ -368,6 +368,13 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
 
                         <h1 className="font-heading text-4xl leading-none uppercase mb-4">{event.title}</h1>
 
+                        {event.status === 'cancelled' && (
+                            <div className="mb-4 rounded-2xl border border-warm-red bg-warm-red/10 p-4">
+                                <p className="font-heading text-lg tracking-wide text-warm-red">THIS EVENT HAS BEEN CANCELLED</p>
+                                <p className="text-sm text-muted mt-1">Tickets are no longer on sale. If you already booked, check your bookings for refund status.</p>
+                            </div>
+                        )}
+
                         {/* Date and venue */}
                         <div className="bg-card rounded-2xl border border-border shadow-soft p-4 space-y-3 mb-4">
                             <div className="flex items-start gap-3">
@@ -404,9 +411,11 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                         </div>
 
                         {/* Booking widget */}
-                        <div id="booking-widget">
-                            <BookingWidget event={event} ticketTypes={ticketTypes} feeConfig={bookingFeeConfig} />
-                        </div>
+                        {event.status !== 'cancelled' && (
+                            <div id="booking-widget">
+                                <BookingWidget event={event} ticketTypes={ticketTypes} feeConfig={bookingFeeConfig} />
+                            </div>
+                        )}
 
                         <div className="mt-5">
                         {/* Refund policy badge */}

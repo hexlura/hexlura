@@ -65,6 +65,15 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         const bookingList = (bookings || []) as { id: string; user_id: string; total_pence: number | null }[]
         const bookingIds = bookingList.map(b => b.id)
 
+        // Void every booking and its tickets so /bookings stops showing "Confirmed" for
+        // an event that no longer exists. This does NOT issue a Stripe refund — that
+        // stays a separate, admin-reviewed step (refund_requests / admin refund action),
+        // same as it already is today; only the status that was never being updated.
+        if (bookingIds.length) {
+            await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', bookingIds)
+            await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', bookingIds)
+        }
+
         for (const b of bookingList) {
             void adminClient.from('notifications').insert({
                 user_id: b.user_id,
