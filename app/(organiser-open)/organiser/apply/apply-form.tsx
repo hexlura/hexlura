@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { trackMetaEvent } from '@/components/analytics/MetaPixelEvents'
@@ -37,11 +37,13 @@ export function ApplyForm(_props: ApplyFormProps) {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState('')
     const [typeError, setTypeError] = useState('')
+    const typeSectionRef = useRef<HTMLDivElement>(null)
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault()
         if (!orgType) {
             setTypeError('Please select your organiser type')
+            typeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
             return
         }
         setTypeError('')
@@ -95,7 +97,7 @@ export function ApplyForm(_props: ApplyFormProps) {
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* Organiser Type Selection */}
-            <div>
+            <div ref={typeSectionRef}>
                 <p className="text-sm font-bold mb-0.5">What type of organiser are you?</p>
                 <p className="text-xs text-muted mb-3">This helps us personalise your experience.</p>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -187,8 +189,9 @@ export function ApplyForm(_props: ApplyFormProps) {
             <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 rounded-full bg-accent text-white font-semibold shadow-glow hover:brightness-110 transition disabled:opacity-60 disabled:shadow-none"
+                className="w-full py-3.5 rounded-full bg-accent text-white font-semibold shadow-glow hover:brightness-110 transition disabled:opacity-60 disabled:shadow-none flex items-center justify-center gap-2"
             >
+                {submitting && <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" aria-hidden />}
                 {submitting ? 'Creating Account...' : 'Create Organiser Account'}
             </button>
         </form>
