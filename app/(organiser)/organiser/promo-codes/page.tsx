@@ -11,6 +11,7 @@ interface EventRow {
     title: string
     start_at: string
     venue_name: string | null
+    status: string
 }
 
 // Decorative event thumbnails, cycled in list order (as in the design)
@@ -43,9 +44,9 @@ export default function PromoCodesLandingPage() {
 
                 const { data, error } = await supabase
                     .from('events')
-                    .select('id, title, start_at, venue_name')
+                    .select('id, title, start_at, venue_name, status')
                     .eq('organiser_id', organiser.id)
-                    .eq('status', 'published')
+                    .in('status', ['published', 'draft'])
                     .order('start_at', { ascending: true })
                 if (error) throw error
 
@@ -64,7 +65,7 @@ export default function PromoCodesLandingPage() {
         <div className="max-w-7xl">
             <div className="mb-6">
                 <h1 className="font-heading text-4xl tracking-wide">PROMO CODES</h1>
-                <p className="text-muted text-sm mt-1">Select a live event to manage its promo codes</p>
+                <p className="text-muted text-sm mt-1">Select an event to manage its promo codes</p>
             </div>
 
             {loadingEvents ? (
@@ -73,7 +74,7 @@ export default function PromoCodesLandingPage() {
                 <p className="text-warm-red text-sm text-center py-12">{loadError}</p>
             ) : events.length === 0 ? (
                 <div className="bg-card rounded-2xl shadow-card p-12 text-center">
-                    <p className="text-muted text-sm">No published events yet.</p>
+                    <p className="text-muted text-sm">No events yet.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -85,7 +86,12 @@ export default function PromoCodesLandingPage() {
                         >
                             <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]}`} />
                             <div>
-                                <p className="text-sm font-semibold truncate">{ev.title}</p>
+                                <p className="text-sm font-semibold truncate">
+                                    {ev.title}
+                                    {ev.status === 'draft' && (
+                                        <span className="ml-2 text-[10px] font-bold uppercase text-muted bg-background border border-border rounded px-1.5 py-0.5 align-middle">Draft</span>
+                                    )}
+                                </p>
                                 <p className="text-xs text-muted mt-0.5">
                                     {new Date(ev.start_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                                     {ev.venue_name && ` · ${ev.venue_name}`}
