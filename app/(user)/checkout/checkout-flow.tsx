@@ -9,7 +9,7 @@ import { fetchGuestCheckoutEnabled } from '@/lib/guest-checkout-client'
 import StepPayment from './step-payment'
 import { MetaPixelInitiateCheckout } from '@/components/analytics/MetaPixelEvents'
 
-const STEP_LABELS = ['Tickets', 'Your Details', 'Payment']
+const stepLabels = (isFreeOrder: boolean) => ['Tickets', 'Your Details', isFreeOrder ? 'Confirm' : 'Payment']
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -297,8 +297,9 @@ export default function CheckoutFlow() {
         )
     }
 
-    // 0 = Tickets (done before checkout), 1 = Your Details, 2 = Payment
+    // 0 = Tickets (done before checkout), 1 = Your Details, 2 = Payment/Confirm
     const currentStep = state.step === 1 && !proceedToPayment ? 1 : 2
+    const isFreeOrder = totalPence <= 0
     const fieldClass = 'w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25'
     const labelClass = 'text-xs font-semibold text-muted mb-1.5 block'
 
@@ -306,7 +307,7 @@ export default function CheckoutFlow() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
             {/* Progress indicator */}
             <div className="flex items-center justify-center gap-1.5 sm:gap-4 pb-8">
-                {STEP_LABELS.map((label, i) => {
+                {stepLabels(isFreeOrder).map((label, i) => {
                     const isActive = currentStep === i
                     const isComplete = i < currentStep
                     return (
@@ -439,7 +440,7 @@ export default function CheckoutFlow() {
                                 disabled={!detailsValid}
                                 className="block w-full py-3.5 rounded-full bg-accent text-white font-semibold text-center shadow-glow hover:brightness-110 transition disabled:opacity-50 disabled:shadow-none"
                             >
-                                Continue to Payment →
+                                {isFreeOrder ? 'Confirm Booking →' : 'Continue to Payment →'}
                             </button>
                         </div>
                     </div>
