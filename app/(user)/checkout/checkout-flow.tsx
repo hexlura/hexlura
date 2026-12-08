@@ -16,7 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function CheckoutFlow() {
     const searchParams = useSearchParams()
     const router = useRouter()
-    const { state, setItems, setEventInfo, setAttendeeDetails, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence } = useCheckout()
+    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence } = useCheckout()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     // Shown when the visitor has no session at all — choose to continue as guest
@@ -417,6 +417,18 @@ export default function CheckoutFlow() {
                                 )}
                                 {promoError && <p className="text-xs font-semibold text-accent mt-2">{promoError}</p>}
                             </div>
+
+                            <label className="flex items-start gap-3 cursor-pointer mb-4">
+                                <input
+                                    type="checkbox"
+                                    checked={state.followOrganiser}
+                                    onChange={e => setFollowOrganiser(e.target.checked)}
+                                    className="mt-1 h-4 w-4 rounded border-border accent-[#E63950]"
+                                />
+                                <span className="text-sm text-muted">
+                                    Follow this organiser to get notified about their future events
+                                </span>
+                            </label>
 
                             {needsDetailsForm && !detailsValid && (
                                 <p className="text-xs text-muted text-center mb-3">Please fill in your name and a valid email above to continue.</p>

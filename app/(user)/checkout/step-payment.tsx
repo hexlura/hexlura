@@ -107,11 +107,12 @@ function PaymentForm() {
 
 // Identifies the priced cart a PaymentIntent was created for — event, ticket
 // selections and promo code all affect the amount Stripe was asked to charge.
-function cartKeyFor(state: { eventId: string; items: { ticket_type_id: string; quantity: number }[]; promo: { code: string } | null }) {
+function cartKeyFor(state: { eventId: string; items: { ticket_type_id: string; quantity: number }[]; promo: { code: string } | null; followOrganiser: boolean }) {
     return JSON.stringify({
         eventId: state.eventId,
         items: state.items.map((i) => ({ id: i.ticket_type_id, qty: i.quantity })),
         promo: state.promo?.code || null,
+        follow: state.followOrganiser,
     })
 }
 
@@ -149,6 +150,7 @@ export default function StepPayment() {
                         promo_code: state.promo?.code || undefined,
                         attendee_details: state.attendeeDetails,
                         promoter_code: promoterCode,
+                        follow_organiser: state.followOrganiser,
                     }),
                 })
 

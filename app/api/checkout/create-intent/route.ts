@@ -24,6 +24,7 @@ interface CreateIntentRequest {
     items: CheckoutItem[]
     promo_code?: string
     promoter_code?: string
+    follow_organiser?: boolean
     attendee_details: {
         full_name: string
         email: string
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as CreateIntentRequest
-    const { event_id, promo_code, attendee_details, promoter_code } = body
+    const { event_id, promo_code, attendee_details, promoter_code, follow_organiser } = body
 
     if (!event_id || !attendee_details?.full_name || !attendee_details?.email) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
@@ -378,8 +379,8 @@ export async function POST(request: NextRequest) {
             })
         }
 
-        // Silently follow the organiser on the buyer's behalf
-        void autoFollowOrganiser(user.id, event.organiser_id)
+        // Only follow if the buyer explicitly opted in at checkout
+        if (follow_organiser) void autoFollowOrganiser(user.id, event.organiser_id)
 
         for (const item of items) {
             const { data: ticketType } = await adminClient
@@ -584,6 +585,7 @@ export async function POST(request: NextRequest) {
                 promoter_commission_percent: promoterCommissionPercent !== null ? String(promoterCommissionPercent) : '',
                 promoter_commission_pence: promoterCommissionPence !== null ? String(promoterCommissionPence) : '',
                 promoter_commission_withheld_pence: String(commissionWithheldPence),
+                follow_organiser: follow_organiser ? 'true' : 'false',
                 // Meta Conversions API matching data — read back in processPaymentIntentSucceeded
                 // (the webhook has no browser, so cookies/IP/UA must be captured here).
                 meta_fbp: (request.cookies.get('_fbp')?.value || '').slice(0, 200),

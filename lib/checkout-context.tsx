@@ -33,6 +33,8 @@ interface CheckoutState {
     venueName: string
     items: CheckoutItem[]
     attendeeDetails: AttendeeDetails
+    /** Opt-in only — never follow the organiser on the buyer's behalf without this */
+    followOrganiser: boolean
     promo: PromoDiscount | null
     clientSecret: string | null
     paymentIntentId: string | null
@@ -49,6 +51,7 @@ interface CheckoutContextType {
     setItems: (items: CheckoutItem[]) => void
     setEventInfo: (info: { eventId: string; eventTitle: string; eventDate: string; eventTime: string; venueName: string }) => void
     setAttendeeDetails: (details: AttendeeDetails) => void
+    setFollowOrganiser: (follow: boolean) => void
     setPromo: (promo: PromoDiscount | null) => void
     setPaymentInfo: (clientSecret: string, paymentIntentId: string, connectedAccountId: string | null, cartKey: string) => void
     setStep: (step: number) => void
@@ -72,6 +75,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
         venueName: '',
         items: [],
         attendeeDetails: { full_name: '', email: '', phone: '' },
+        followOrganiser: false,
         promo: null,
         clientSecret: null,
         paymentIntentId: null,
@@ -114,6 +118,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
                 setItems: (items) => setState((s) => ({ ...s, items })),
                 setEventInfo: (info) => setState((s) => ({ ...s, ...info })),
                 setAttendeeDetails: (attendeeDetails) => setState((s) => ({ ...s, attendeeDetails })),
+                setFollowOrganiser: (followOrganiser) => setState((s) => ({ ...s, followOrganiser })),
                 setPromo: (promo) => setState((s) => ({ ...s, promo })),
                 setPaymentInfo: (clientSecret, paymentIntentId, connectedAccountId, cartKey) =>
                     setState((s) => ({ ...s, clientSecret, paymentIntentId, connectedAccountId, paymentIntentCartKey: cartKey })),

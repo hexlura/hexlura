@@ -46,6 +46,7 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
     const promoterCommissionPercent = meta.promoter_commission_percent ? parseFloat(meta.promoter_commission_percent) : null
     const promoterCommissionPence = meta.promoter_commission_pence ? parseInt(meta.promoter_commission_pence) : null
     const commissionWithheldPence = meta.promoter_commission_withheld_pence ? parseInt(meta.promoter_commission_withheld_pence) : 0
+    const followOrganiser = meta.follow_organiser === 'true'
 
     if (!eventId || !userId) {
         console.error('Missing required metadata in payment_intent:', paymentIntent.id)
@@ -382,8 +383,8 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
             }
         }
 
-        // Silently follow the organiser on the buyer's behalf
-        void autoFollowOrganiser(userId, eventData.organiser_id)
+        // Only follow if the buyer explicitly opted in at checkout
+        if (followOrganiser) void autoFollowOrganiser(userId, eventData.organiser_id)
 
         // Buyer confirmation email — one PDF ticket attached per physical ticket,
         // so guests (anonymous-auth, single-browser session) can access their QR
