@@ -18,6 +18,7 @@ function hiddenOn(pathname: string): boolean {
         pathname.startsWith('/admin') ||
         pathname.startsWith('/checkin') ||
         pathname.startsWith('/maintenance') ||
+        pathname.startsWith('/checkout') || // sits over the order total on small screens
         /^\/organiser\/events\/(new|[^/]+\/edit)(\/|$)/.test(pathname) // the event form has its own sticky Save bar
     )
 }
