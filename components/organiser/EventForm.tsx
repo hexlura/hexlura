@@ -93,6 +93,18 @@ function ukTimeToUTC(localStr: string): string | null {
     return new Date(Date.UTC(year, month - 1, day, hour - londonOffset, minute)).toISOString()
 }
 
+// Add `hours` to a datetime-local string, for defaulting the end date relative to the start.
+// Treats the string as wall-clock time (not a real UTC conversion) - fine for a default suggestion.
+function addHoursToLocal(localStr: string, hours: number): string {
+    const [datePart, timePart] = localStr.split('T')
+    const [year, month, day] = datePart.split('-').map(Number)
+    const [hour, minute] = timePart.split(':').map(Number)
+    const d = new Date(Date.UTC(year, month - 1, day, hour, minute))
+    d.setUTCHours(d.getUTCHours() + hours)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
 function toSlug(title: string) {
     return title.toLowerCase()
         .replace(/[^a-z0-9\s-]/g, '')
@@ -862,7 +874,12 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label className={labelClass}>Start Date &amp; Time *</label>
-                        <DateTimePicker value={startAt} onChange={setStartAt} min={new Date().toISOString().slice(0, 16)} placeholder="Select start date & time" required className={inputClass} />
+                        <DateTimePicker value={startAt} onChange={v => {
+                            setStartAt(v)
+                            // Default the end date to 3h after the start instead of leaving the end
+                            // picker to open on today (confusing when the start is months away).
+                            if (v && !endAt) setEndAt(addHoursToLocal(v, 3))
+                        }} min={new Date().toISOString().slice(0, 16)} placeholder="Select start date & time" required className={inputClass} />
                     </div>
                     <div>
                         <label className={labelClass}>End Date &amp; Time *</label>
