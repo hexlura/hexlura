@@ -113,7 +113,7 @@ export default function OrganiserBadge({
             {/* Cover */}
             {/* aspect-[3/1] matches the 1200x400 cover upload advice in settings, so object-cover
                 crops top/bottom (acceptable) instead of the sides (lost logos/text - DEV-47) */}
-            <div className="relative aspect-[3/1] max-h-40 lg:max-h-56 overflow-hidden bg-gradient-to-br from-[#1A0E0C] via-warm-red/60 to-warm-orange">
+            <div className="relative w-full aspect-[3/1] max-h-40 lg:max-h-56 overflow-hidden bg-gradient-to-br from-[#1A0E0C] via-warm-red/60 to-warm-orange">
                 {organiser.cover_url && (
                     <Image
                         src={organiser.cover_url}
