@@ -19,6 +19,7 @@ type Ticket = {
     priority: SupportPriority
     created_at: string
     user: { full_name: string | null; email: string | null; role: string } | null
+    booking: { booking_ref: string; event: { title: string } | null } | null
 }
 
 type Message = {
@@ -51,7 +52,7 @@ export default async function AdminSupportTicketPage({ params }: { params: { id:
 
     const { data: ticketData } = await adminClient
         .from('support_tickets')
-        .select('id, user_id, subject, category, status, priority, created_at, user:profiles!user_id(full_name, email, role)')
+        .select('id, user_id, subject, category, status, priority, created_at, user:profiles!user_id(full_name, email, role), booking:bookings(booking_ref, event:events(title))')
         .eq('id', params.id)
         .single()
 
@@ -111,6 +112,14 @@ export default async function AdminSupportTicketPage({ params }: { params: { id:
                         <p className="text-xs text-muted truncate">{ticket.user?.email}</p>
                         <p className="text-[10px] text-muted uppercase tracking-wider mt-2">{ticket.user?.role}</p>
                     </div>
+
+                    {ticket.booking && (
+                        <div className="bg-card shadow-card p-4 rounded-2xl">
+                            <p className="text-xs text-muted uppercase tracking-wider mb-2">Related Booking</p>
+                            <p className="text-sm text-text font-medium">{ticket.booking.event?.title || 'Event'}</p>
+                            <p className="text-xs text-muted">{ticket.booking.booking_ref}</p>
+                        </div>
+                    )}
 
                     <AdminTicketControls
                         ticketId={ticket.id}

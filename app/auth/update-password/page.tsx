@@ -75,6 +75,7 @@ function UpdatePasswordForm() {
                         id="password"
                         name="password"
                         type="password"
+                        autoComplete="new-password"
                         required
                         minLength={8}
                         placeholder="Min 8 characters"
@@ -88,6 +89,7 @@ function UpdatePasswordForm() {
                         id="confirm_password"
                         name="confirm_password"
                         type="password"
+                        autoComplete="new-password"
                         required
                         minLength={8}
                         placeholder="Repeat your password"

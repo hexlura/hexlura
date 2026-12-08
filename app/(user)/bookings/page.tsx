@@ -2,6 +2,9 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { Booking } from '@/types'
 import BookingTabs from './booking-tabs'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'My Bookings | Hexlura' }
 
 export default async function BookingsPage() {
     const supabase = createClient()

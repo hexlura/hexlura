@@ -8,12 +8,15 @@ import { SUPPORT_CATEGORIES, type SupportCategory } from '@/lib/support'
 const fieldClass = 'w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25'
 const labelClass = 'text-xs font-semibold text-muted mb-1.5 block'
 
+type BookingOption = { id: string; booking_ref: string; event_title: string }
+
 // Customer version of the new-ticket form. The original new-ticket-form.tsx is
 // still used by the promoter portal and is left untouched.
-export function UserNewTicketForm({ basePath = '/support' }: { basePath?: string }) {
+export function UserNewTicketForm({ basePath = '/support', bookings = [] }: { basePath?: string; bookings?: BookingOption[] }) {
     const router = useRouter()
     const [subject, setSubject] = useState('')
     const [category, setCategory] = useState<SupportCategory>('general')
+    const [bookingId, setBookingId] = useState('')
     const [message, setMessage] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export function UserNewTicketForm({ basePath = '/support' }: { basePath?: string
                 body: JSON.stringify({
                     subject: subject.trim(),
                     category,
+                    booking_id: bookingId || undefined,
                     message: message.trim(),
                 }),
             })
@@ -66,6 +70,18 @@ export function UserNewTicketForm({ basePath = '/support' }: { basePath?: string
                     ))}
                 </ThemedSelect>
             </div>
+
+            {bookings.length > 0 && (
+                <div className="mb-4">
+                    <label className={labelClass}>Related Booking (optional)</label>
+                    <ThemedSelect value={bookingId} onChange={e => setBookingId(e.target.value)} className="w-full">
+                        <option value="">Not related to a specific booking</option>
+                        {bookings.map(b => (
+                            <option key={b.id} value={b.id}>{b.event_title} — {b.booking_ref}</option>
+                        ))}
+                    </ThemedSelect>
+                </div>
+            )}
 
             <div className="mb-4">
                 <label className={labelClass}>Subject</label>

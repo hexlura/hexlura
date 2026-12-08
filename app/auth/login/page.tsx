@@ -98,6 +98,7 @@ function LoginContent() {
                         id="email"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         required
                         placeholder="you@example.com"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25"
@@ -116,6 +117,7 @@ function LoginContent() {
                             id="password"
                             name="password"
                             type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
                             required
                             placeholder="Your password"
                             className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25 pr-11"

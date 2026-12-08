@@ -30,7 +30,7 @@ function getStripePromise(connectedAccountId: string | null) {
 function PaymentForm() {
     const stripe = useStripe()
     const elements = useElements()
-    const { totalPence } = useCheckout()
+    const { totalPence, state } = useCheckout()
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
     const [agreed, setAgreed] = useState(false)
@@ -67,7 +67,14 @@ function PaymentForm() {
                 wallets: {
                     applePay: 'auto',
                     googlePay: 'auto'
-                }
+                },
+                defaultValues: {
+                    billingDetails: {
+                        name: state.attendeeDetails.full_name || undefined,
+                        email: state.attendeeDetails.email || undefined,
+                        phone: state.attendeeDetails.phone || undefined,
+                    },
+                },
             }} />
 
             <label className="flex items-start gap-3 cursor-pointer">

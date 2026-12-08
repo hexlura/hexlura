@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
     const subject = typeof body.subject === 'string' ? body.subject.trim() : ''
     const message = typeof body.message === 'string' ? body.message.trim() : ''
     const category = typeof body.category === 'string' ? body.category : 'general'
+    const bookingId = typeof body.booking_id === 'string' && body.booking_id ? body.booking_id : null
 
     if (subject.length < 3 || subject.length > 200) {
         return NextResponse.json({ error: 'Subject must be 3–200 characters' }, { status: 400 })
@@ -33,6 +34,19 @@ export async function POST(req: NextRequest) {
 
     const adminClient = createAdminClient()
 
+    // The caller can only link a booking they themselves own
+    if (bookingId) {
+        const { data: booking } = await adminClient
+            .from('bookings')
+            .select('id')
+            .eq('id', bookingId)
+            .eq('user_id', user.id)
+            .single()
+        if (!booking) {
+            return NextResponse.json({ error: 'Booking not found' }, { status: 400 })
+        }
+    }
+
     const now = new Date().toISOString()
     const { data: ticket, error: ticketErr } = await adminClient
         .from('support_tickets')
@@ -40,6 +54,7 @@ export async function POST(req: NextRequest) {
             user_id: user.id,
             subject,
             category,
+            booking_id: bookingId,
             status: 'open',
             priority: 'normal',
             last_reply_at: now,

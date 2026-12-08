@@ -88,6 +88,7 @@ function RegisterContent() {
                         id="full_name"
                         name="full_name"
                         type="text"
+                        autoComplete="name"
                         required
                         placeholder="John Doe"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25"
@@ -100,6 +101,7 @@ function RegisterContent() {
                         id="email"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         required
                         placeholder="you@example.com"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-background border border-border text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-warm-red/25"
@@ -113,6 +115,7 @@ function RegisterContent() {
                             id="password"
                             name="password"
                             type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
                             required
                             minLength={8}
                             placeholder="Min 8 characters"
@@ -147,6 +150,7 @@ function RegisterContent() {
                             id="confirm_password"
                             name="confirm_password"
                             type={showConfirmPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
                             required
                             minLength={8}
                             placeholder="Repeat your password"

@@ -1,6 +1,9 @@
 import { Suspense } from 'react'
 import { CheckoutProvider } from '@/lib/checkout-context'
 import CheckoutFlow from './checkout-flow'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Checkout | Hexlura' }
 
 export default function CheckoutPage() {
     return (

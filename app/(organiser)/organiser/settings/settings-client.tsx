@@ -136,6 +136,7 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
 
     // ── Profile ────────────────────────────────────────────────────────────
     const [orgName, setOrgName] = useState(organiser.org_name)
+    const [slug, setSlug] = useState(organiser.slug)
     const [description, setDescription] = useState(organiser.description || '')
     const [website, setWebsite] = useState(organiser.website || '')
     const [location, setLocation] = useState(organiser.location || '')
@@ -196,16 +197,25 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     const setErr = (key: string, msg: string) => setErrors(prev => ({ ...prev, [key]: msg }))
 
     // Runs a profile update and reports success/failure
-    async function updateProfile(section: string, values: Record<string, unknown>): Promise<boolean> {
+    async function updateProfile(section: string, values: Record<string, unknown>, errorOverrides?: Record<string, string>): Promise<boolean> {
         setErr(section, '')
         const supabase = createClient()
         const { error } = await supabase.from('organiser_profiles').update(values).eq('id', organiser.id)
         if (error) {
             console.error(`[Settings] ${section} save failed:`, error)
-            setErr(section, 'Could not save. Please try again.')
+            setErr(section, (error.code && errorOverrides?.[error.code]) || 'Could not save. Please try again.')
             return false
         }
         return true
+    }
+
+    // Lowercase, hyphenated handle — matches what the public organiser URL accepts
+    function slugify(value: string): string {
+        return value
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '')
     }
 
     function flash(setter: (v: boolean) => void) {
@@ -219,9 +229,18 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             setErr('profile', 'That website link doesn’t look valid.')
             return
         }
+        const cleanSlug = slugify(slug)
+        if (cleanSlug.length < 3) {
+            setErr('profile', 'Your public page handle needs at least 3 characters.')
+            return
+        }
         setProfileSaving(true)
-        const ok = await updateProfile('profile', { org_name: orgName, description, website, location: location || null })
-        if (ok) flash(setProfileSaved)
+        const ok = await updateProfile(
+            'profile',
+            { org_name: orgName, slug: cleanSlug, description, website, location: location || null },
+            { '23505': 'That handle is already taken — try another.' }
+        )
+        if (ok) { setSlug(cleanSlug); flash(setProfileSaved) }
         setProfileSaving(false)
     }
 
@@ -447,6 +466,22 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
                     <div>
                         <label className={labelClass}>Organisation Name</label>
                         <input type="text" value={orgName} onChange={e => setOrgName(e.target.value)} required className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <label className={labelClass}>Public Page Handle</label>
+                        <div className="flex items-center gap-1.5">
+                            <span className="text-muted text-sm whitespace-nowrap">/organisers/</span>
+                            <input
+                                type="text"
+                                value={slug}
+                                onChange={e => setSlug(slugify(e.target.value))}
+                                minLength={3}
+                                maxLength={60}
+                                required
+                                className={inputClass}
+                            />
+                        </div>
+                        <p className="text-xs text-muted mt-1">Lowercase letters, numbers and hyphens only. This is your public events page URL — changing it breaks any links already shared.</p>
                     </div>
                     <div className="sm:col-span-2">
                         <label className={labelClass}>Website URL</label>

@@ -43,6 +43,12 @@ export default function AccountSettingsPage() {
     const [userId, setUserId] = useState('')
     const [email, setEmail] = useState('')
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
+    // Change email
+    const [showEmailChange, setShowEmailChange] = useState(false)
+    const [newEmail, setNewEmail] = useState('')
+    const [emailChangeLoading, setEmailChangeLoading] = useState(false)
+    const [emailChangeMsg, setEmailChangeMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
     const [initials, setInitials] = useState('?')
 
     // Personal info
@@ -270,6 +276,34 @@ export default function AccountSettingsPage() {
         }
     }
 
+    async function handleChangeEmail(e: React.FormEvent) {
+        e.preventDefault()
+        const clean = newEmail.trim().toLowerCase()
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+            setEmailChangeMsg({ type: 'error', text: 'Enter a valid email address.' })
+            return
+        }
+        if (clean === email) {
+            setEmailChangeMsg({ type: 'error', text: 'That’s already your current email.' })
+            return
+        }
+        setEmailChangeLoading(true)
+        setEmailChangeMsg(null)
+        try {
+            const { error } = await supabase.auth.updateUser(
+                { email: clean },
+                { emailRedirectTo: `${window.location.origin}/auth/callback?next=/account` }
+            )
+            if (error) throw error
+            setEmailChangeMsg({ type: 'success', text: `Check ${clean} for a confirmation link to finish changing your email.` })
+            setNewEmail('')
+        } catch (err: unknown) {
+            setEmailChangeMsg({ type: 'error', text: err instanceof Error ? err.message : 'Failed to update email.' })
+        } finally {
+            setEmailChangeLoading(false)
+        }
+    }
+
     async function handleToggleEmailMarketing() {
         const next = !emailMarketingOptOut
         setEmailMarketingOptOut(next)
@@ -364,7 +398,16 @@ export default function AccountSettingsPage() {
                         </div>
                         <div>
                             <label className={labelClass}>Email</label>
-                            <input type="email" value={email} className={inputClass} disabled readOnly />
+                            <div className="flex items-center gap-2">
+                                <input type="email" value={email} className={inputClass} disabled readOnly />
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowEmailChange(v => !v); setEmailChangeMsg(null) }}
+                                    className="shrink-0 text-xs font-semibold text-accent hover:underline whitespace-nowrap"
+                                >
+                                    Change
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label className={labelClass}>Phone</label>
@@ -394,6 +437,27 @@ export default function AccountSettingsPage() {
                         <StatusMsg msg={personalMsg} />
                     </div>
                 </form>
+
+                {showEmailChange && (
+                    <form onSubmit={handleChangeEmail} className="mt-5 pt-5 border-t border-border">
+                        <label className={labelClass}>New Email Address</label>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <input
+                                type="email"
+                                value={newEmail}
+                                onChange={e => setNewEmail(e.target.value)}
+                                className={`${inputClass} flex-1 min-w-[200px]`}
+                                placeholder="you@newemail.com"
+                            />
+                            <button type="submit" disabled={emailChangeLoading} className={saveButtonClass}>
+                                {emailChangeLoading && <Spinner />}
+                                {emailChangeLoading ? 'Sending...' : 'Send Confirmation'}
+                            </button>
+                        </div>
+                        <p className="text-xs text-muted mt-1.5">We&apos;ll email a confirmation link to the new address before the change takes effect.</p>
+                        {emailChangeMsg && <div className="mt-2"><StatusMsg msg={emailChangeMsg} /></div>}
+                    </form>
+                )}
             </section>
 
             {/* Address */}

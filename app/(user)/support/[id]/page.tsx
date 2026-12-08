@@ -13,6 +13,7 @@ type Ticket = {
     category: SupportCategory
     status: SupportStatus
     created_at: string
+    booking: { booking_ref: string; event: { title: string } | null } | null
 }
 
 type Message = {
@@ -36,12 +37,12 @@ export default async function SupportTicketPage({ params }: { params: { id: stri
 
     const { data: ticketData } = await supabase
         .from('support_tickets')
-        .select('id, user_id, subject, category, status, created_at')
+        .select('id, user_id, subject, category, status, created_at, booking:bookings(booking_ref, event:events(title))')
         .eq('id', params.id)
         .single()
 
     if (!ticketData) notFound()
-    const ticket = ticketData as Ticket
+    const ticket = ticketData as unknown as Ticket
     if (ticket.user_id !== user.id) notFound()
 
     const { data: messagesData } = await supabase
@@ -71,6 +72,9 @@ export default async function SupportTicketPage({ params }: { params: { id: stri
                     <h1 className="font-heading text-2xl tracking-wide break-words">{ticket.subject}</h1>
                     <p className="text-xs text-muted mt-1">
                         {categoryLabel(ticket.category)} · Opened {fmt(ticket.created_at)}
+                        {ticket.booking && (
+                            <> · Re: {ticket.booking.event?.title || 'booking'} ({ticket.booking.booking_ref})</>
+                        )}
                     </p>
                 </div>
                 <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase shrink-0 ${statusPill[ticket.status]}`}>

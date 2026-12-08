@@ -2,8 +2,10 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { statusLabel, categoryLabel, type SupportStatus, type SupportCategory } from '@/lib/support'
+import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
+export const metadata: Metadata = { title: 'Help & Support | Hexlura' }
 
 type TicketRow = {
     id: string
@@ -26,6 +28,14 @@ const STATUS_PILL: Record<SupportStatus, string> = {
 function fmt(d: string) {
     return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+const FAQS: { q: string; a: string }[] = [
+    { q: 'Where do I find my tickets?', a: 'Go to My Bookings — each confirmed booking has a QR code ticket you can show at the door or download as a PDF.' },
+    { q: 'Can I get a refund?', a: 'Refund rules are set by each event organiser and shown on the event page before you book. Contact the organiser or open a ticket here if you need help with a specific booking.' },
+    { q: 'I didn’t get a confirmation email', a: 'Check your spam folder first. If it’s still missing, your tickets are always available in My Bookings regardless of email delivery.' },
+    { q: 'How do I change my account email?', a: 'Go to Account Settings and use the Change Email option. We’ll send a confirmation link to the new address before the change takes effect.' },
+    { q: 'An organiser cancelled my event — what happens now?', a: 'You’ll be emailed automatically and your booking is refunded in full. No action is needed on your part.' },
+]
 
 export default async function SupportPage() {
     const supabase = createClient()
@@ -53,6 +63,21 @@ export default async function SupportPage() {
                 >
                     + New Ticket
                 </Link>
+            </div>
+
+            <div className="bg-card rounded-2xl border border-border shadow-soft p-5 mb-8">
+                <h2 className="text-sm font-semibold mb-3">Frequently Asked Questions</h2>
+                <div className="divide-y divide-border">
+                    {FAQS.map((f, i) => (
+                        <details key={i} className="group py-3 first:pt-0 last:pb-0">
+                            <summary className="text-sm font-medium cursor-pointer list-none flex items-center justify-between gap-3">
+                                {f.q}
+                                <span className="text-muted group-open:rotate-180 transition-transform shrink-0">⌄</span>
+                            </summary>
+                            <p className="text-sm text-muted mt-2">{f.a}</p>
+                        </details>
+                    ))}
+                </div>
             </div>
 
             {tickets.length === 0 ? (

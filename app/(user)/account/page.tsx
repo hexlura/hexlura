@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import GdprExportButton from '@/components/account/GdprExportButton'
 import { SignOutButton } from '@/components/layout/SignOutButton'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Account | Hexlura' }
 
 export default async function AccountPage() {
     const supabase = createClient()

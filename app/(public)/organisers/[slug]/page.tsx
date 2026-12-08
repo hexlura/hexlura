@@ -171,8 +171,8 @@ export default async function OrganiserProfilePage({ params }: { params: { slug:
         allEventIds.length > 0
             ? supabase.from('reviews').select('*, user:profiles(full_name)').in('event_id', allEventIds).eq('is_visible', true).order('created_at', { ascending: false })
             : Promise.resolve({ data: [] as (Review & { user?: { full_name: string | null } })[] }),
-        (user && allEventIds.length > 0)
-            ? supabase.from('bookings').select('id').eq('user_id', user.id).eq('status', 'confirmed').in('event_id', allEventIds).limit(1).single()
+        (user && allEventIds.length > 0 && user.id !== organiser.user_id)
+            ? supabase.from('bookings').select('id, event:events!inner(end_at)').eq('user_id', user.id).eq('status', 'confirmed').in('event_id', allEventIds).lt('event.end_at', now).limit(1).single()
             : Promise.resolve({ data: null }),
     ]);
 

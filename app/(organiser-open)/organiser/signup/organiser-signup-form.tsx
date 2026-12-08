@@ -113,19 +113,19 @@ export function OrganiserSignupForm({ termsVersion }: { termsVersion?: string })
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="md:col-span-2">
                             <label htmlFor="full_name" className={labelClass}>Full name *</label>
-                            <input id="full_name" name="full_name" type="text" required placeholder="John Doe" className={inputClass} />
+                            <input id="full_name" name="full_name" type="text" autoComplete="name" required placeholder="John Doe" className={inputClass} />
                         </div>
                         <div className="md:col-span-2">
                             <label htmlFor="email" className={labelClass}>Email *</label>
-                            <input id="email" name="email" type="email" required placeholder="you@example.com" className={inputClass} />
+                            <input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" className={inputClass} />
                         </div>
                         <div>
                             <label htmlFor="password" className={labelClass}>Password *</label>
-                            <input id="password" name="password" type={showPassword ? 'text' : 'password'} required minLength={8} placeholder="Min 8 characters" className={inputClass} />
+                            <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={8} placeholder="Min 8 characters" className={inputClass} />
                         </div>
                         <div>
                             <label htmlFor="confirm_password" className={labelClass}>Confirm password *</label>
-                            <input id="confirm_password" name="confirm_password" type={showPassword ? 'text' : 'password'} required minLength={8} placeholder="Repeat your password" className={inputClass} />
+                            <input id="confirm_password" name="confirm_password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={8} placeholder="Repeat your password" className={inputClass} />
                         </div>
                     </div>
                     <label className="flex items-center gap-2 mt-2 cursor-pointer">
