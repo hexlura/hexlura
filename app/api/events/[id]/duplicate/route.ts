@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
+function toSlug(title: string) {
+    return title.toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+}
+
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -19,34 +27,45 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
     if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-    const baseSlug = `${source.slug}-copy`
-    const newSlug = `${baseSlug}-${Date.now()}`
+    const newTitle = `${source.title} (Copy)`
+    // Built from the new title (e.g. "chathan-copy"), not the source's slug + a timestamp -
+    // the organiser can still edit it, or the title, before publishing (slug won't follow a
+    // later title edit automatically, same as a brand new event).
+    let slug = toSlug(newTitle) || `event-${Date.now().toString(36)}`
 
-    const { data: newEvent, error } = await supabase
+    const insertPayload = {
+        organiser_id: organiser.id,
+        title: newTitle,
+        description: source.description,
+        category: source.category,
+        tags: source.tags,
+        venue_name: source.venue_name,
+        venue_address: source.venue_address,
+        venue_postcode: source.venue_postcode,
+        start_at: source.start_at,
+        end_at: source.end_at,
+        banner_url: source.banner_url,
+        status: 'draft',
+        min_age: source.min_age,
+        max_tickets_per_order: source.max_tickets_per_order,
+        refund_policy: source.refund_policy,
+        total_capacity: source.total_capacity,
+    }
+
+    let { data: newEvent, error } = await supabase
         .from('events')
-        .insert({
-            organiser_id: organiser.id,
-            title: `${source.title} (Copy)`,
-            slug: newSlug,
-            description: source.description,
-            category: source.category,
-            tags: source.tags,
-            venue_name: source.venue_name,
-            venue_address: source.venue_address,
-            venue_postcode: source.venue_postcode,
-            start_at: source.start_at,
-            end_at: source.end_at,
-            banner_url: source.banner_url,
-            status: 'draft',
-            min_age: source.min_age,
-            max_tickets_per_order: source.max_tickets_per_order,
-            refund_policy: source.refund_policy,
-            total_capacity: source.total_capacity,
-        })
+        .insert({ ...insertPayload, slug })
         .select('id')
         .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error?.code === '23505') {
+        slug = `${slug}-${Date.now().toString(36)}`
+        const retry = await supabase.from('events').insert({ ...insertPayload, slug }).select('id').single()
+        newEvent = retry.data
+        error = retry.error
+    }
+
+    if (error || !newEvent) return NextResponse.json({ error: error?.message || 'Failed to duplicate event' }, { status: 500 })
 
     // Copy ticket types
     const { data: ticketTypes } = await supabase

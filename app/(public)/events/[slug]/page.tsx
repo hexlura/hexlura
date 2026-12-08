@@ -30,12 +30,17 @@ function fullVenueAddress(address: string | null | undefined, postcode: string |
     return `${a}, ${p}`;
 }
 
+// Escapes ilike wildcards so a slug lookup is case-insensitive without becoming a pattern match.
+function escapeIlike(value: string): string {
+    return value.replace(/[\\%_]/g, m => '\\' + m);
+}
+
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
     const supabase = createClient();
     const { data: event } = await supabase
         .from('events')
         .select('title, description, banner_url, venue_name, start_at, is_unlisted')
-        .eq('slug', params.slug)
+        .ilike('slug', escapeIlike(params.slug))
         .single();
 
     if (!event) return { title: 'Event Not Found' };
@@ -78,7 +83,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         supabase
             .from('events')
             .select('*, ticket_types(*), reviews(*, user:profiles(full_name, avatar_url))')
-            .eq('slug', slug)
+            .ilike('slug', escapeIlike(slug))
             .single(),
         supabase.auth.getUser(),
     ]);
