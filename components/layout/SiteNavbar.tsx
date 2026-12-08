@@ -21,6 +21,7 @@ export function SiteNavbar() {
     const overlay = pathname === '/'
 
     const [user, setUser] = useState<User | null>(null)
+    const [authChecked, setAuthChecked] = useState(false)
     const [role, setRole] = useState('user')
     const [fullName, setFullName] = useState<string | null>(null)
     const [isPromoter, setIsPromoter] = useState(false)
@@ -77,6 +78,7 @@ export function SiteNavbar() {
                 setFullName(null)
                 setIsPromoter(false)
             }
+            setAuthChecked(true)
         }
 
         loadUser()
@@ -161,7 +163,7 @@ export function SiteNavbar() {
                                 )}
                             </div>
                         </>
-                    ) : (
+                    ) : authChecked ? (
                         <>
                             <Link
                                 href="/auth/login"
@@ -176,6 +178,10 @@ export function SiteNavbar() {
                                 Sign Up
                             </Link>
                         </>
+                    ) : (
+                        // Auth state not resolved yet - a neutral placeholder avoids a flash of "Log In / Sign Up"
+                        // for visitors who are actually signed in.
+                        <div className="w-9 h-9" aria-hidden />
                     )}
 
                     <button
