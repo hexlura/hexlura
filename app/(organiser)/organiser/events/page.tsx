@@ -17,7 +17,7 @@ export default async function OrganiserEventsPage() {
 
     const { data: eventsData } = await serviceClient
         .from('events')
-        .select('id, title, slug, start_at, status, ticket_types(quantity_total)')
+        .select('id, title, slug, start_at, status, banner_url, ticket_types(quantity_total)')
         .eq('organiser_id', organiserId)
         .neq('status', 'deleted')
         .order('start_at', { ascending: false })
@@ -54,12 +54,13 @@ export default async function OrganiserEventsPage() {
         salesByEvent[b.event_id].revenue += (b.ticket_subtotal_pence || 0) - (b.discount_pence || 0)
     }
 
-    const rows = (eventsData || []).map((e: { id: string; title: string; slug: string; start_at: string; status: string; ticket_types: { quantity_total: number }[] | null }) => ({
+    const rows = (eventsData || []).map((e: { id: string; title: string; slug: string; start_at: string; status: string; banner_url: string | null; ticket_types: { quantity_total: number }[] | null }) => ({
         id: e.id,
         title: e.title,
         slug: e.slug,
         start_at: e.start_at,
         status: e.status as 'draft' | 'published' | 'cancelled' | 'archived' | 'ended',
+        bannerUrl: e.banner_url,
         ticketsSold: Math.round(salesByEvent[e.id]?.tickets || 0),
         capacity: (e.ticket_types || []).reduce((s, t) => s + (t.quantity_total || 0), 0),
         revenue: salesByEvent[e.id]?.revenue || 0,

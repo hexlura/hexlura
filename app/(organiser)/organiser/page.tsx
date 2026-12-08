@@ -232,7 +232,7 @@ export default async function OrganiserDashboardPage() {
         {
             label: 'Total Revenue', value: formatPence(totalRevenuePence),
             chip: 'bg-warm-red/10 text-warm-red',
-            icon: <svg {...iconProps}><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>,
+            icon: <span className="font-heading text-lg leading-none">£</span>,
             pill: revDeltaPct === null ? undefined : { text: `${revDeltaPct >= 0 ? '▲' : '▼'} ${Math.abs(revDeltaPct)}%`, cls: revDeltaPct >= 0 ? pillGreen : pillRed },
             spark: { points: sparkOf(chartData.map(d => d.revenue)), color: '#E63950' },
         },
@@ -298,7 +298,11 @@ export default async function OrganiserDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
                 <div>
                     <h1 className="font-heading text-4xl tracking-wide">DASHBOARD</h1>
-                    <p className="text-muted text-sm mt-1">Welcome back — here&apos;s how your events are performing.</p>
+                    <p className="text-muted text-sm mt-1">
+                        {events.length === 0
+                            ? "Welcome — create your first event to get started."
+                            : "Welcome back — here's how your events are performing."}
+                    </p>
                 </div>
                 <div className="flex items-center gap-3">
                     <Link

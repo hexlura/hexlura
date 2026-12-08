@@ -12,6 +12,7 @@ interface EventRow {
     slug: string
     start_at: string
     status: EventStatus
+    bannerUrl: string | null
     ticketsSold: number
     capacity: number
     revenue: number
@@ -133,7 +134,11 @@ export function EventsClient({ events }: EventsClientProps) {
                                         <tr key={e.id} className="border-b border-border last:border-0 hover:bg-[#FAF6F3]/60 transition-colors">
                                             <td className="py-4 px-6">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
+                                                    {e.bannerUrl ? (
+                                                        <img src={e.bannerUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                                                    ) : (
+                                                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
+                                                    )}
                                                     <p className="font-medium truncate max-w-[220px]">{e.title}</p>
                                                 </div>
                                             </td>
@@ -159,7 +164,11 @@ export function EventsClient({ events }: EventsClientProps) {
                             const status = statusOf(e)
                             return (
                                 <div key={e.id} className="p-4 flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
+                                    {e.bannerUrl ? (
+                                        <img src={e.bannerUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                                    ) : (
+                                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
+                                    )}
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium text-sm truncate">{e.title}</p>
                                         <p className="text-muted text-xs mt-0.5">{fmtDate(e.start_at)} · {sold(e)} sold · {formatPence(e.revenue)}</p>

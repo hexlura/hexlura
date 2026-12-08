@@ -11,6 +11,7 @@ import { CATEGORIES } from '@/lib/config/categories'
 import { DateTimePicker } from '@/components/organiser/DateTimePicker'
 import { REFUND_POLICIES } from '@/lib/refund-policy'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
+import { isPlausibleUrl } from '@/lib/validate-url'
 
 const RichTextEditor = dynamic(
     () => import('@/components/editor/RichTextEditor').then(m => m.RichTextEditor),
@@ -271,6 +272,14 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     }
 
     const [showTicketPresetModal, setShowTicketPresetModal] = useState(false)
+    const [anyDropdownOpen, setAnyDropdownOpen] = useState(false)
+    useEffect(() => {
+        function onThemedSelectOpenChange(e: CustomEvent<{ open: boolean }>) {
+            setAnyDropdownOpen(e.detail.open)
+        }
+        window.addEventListener('themed-select:open-change', onThemedSelectOpenChange as EventListener)
+        return () => window.removeEventListener('themed-select:open-change', onThemedSelectOpenChange as EventListener)
+    }, [])
 
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
@@ -527,7 +536,15 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (!venuePostcode.trim()) errs.push('Postcode is required')
         if (tickets.length === 0 && ticketAvailability !== 'coming_soon') errs.push('At least one ticket type is required')
         if (checkinTimesInvalid) errs.push('Check-in closing time must be after the check-in opening time')
-        tickets.forEach(tt => { if (tt.groupSizeTouched && groupSizeInvalid(tt)) errs.push(`Ticket "${tt.name}": ${GROUP_SIZE_MSG}`) })
+        if (youtubeUrl.trim() && !isPlausibleUrl(youtubeUrl)) errs.push('YouTube link doesn’t look like a valid URL')
+        tickets.forEach(tt => {
+            if (tt.groupSizeTouched && groupSizeInvalid(tt)) errs.push(`Ticket "${tt.name}": ${GROUP_SIZE_MSG}`)
+            const groupOfMatch = tt.name.match(/group of (\d+)/i)
+            const effectiveGroupSize = tt.is_group ? tt.group_size : 1
+            if (groupOfMatch && parseInt(groupOfMatch[1], 10) !== effectiveGroupSize) {
+                errs.push(`Ticket "${tt.name}": name says a group of ${groupOfMatch[1]}, but it's set up to issue ${effectiveGroupSize} QR code${effectiveGroupSize === 1 ? '' : 's'} per ticket`)
+            }
+        })
         return errs
     }
 
@@ -1221,8 +1238,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                     </ul>
                 </div>
             )}
-            {/* Action bar — sticks to the bottom of the screen (above the mobile menu) so Save is always in reach */}
-            <div className="sticky bottom-[4.5rem] md:bottom-4 z-30 mt-2 mb-2 bg-white/95 backdrop-blur border border-border rounded-2xl shadow-hover px-4 py-3 flex items-center justify-between gap-3">
+            {/* Action bar — sticks to the bottom of the screen (above the mobile menu) so Save is always in
+                reach. Fades out while a ThemedSelect dropdown is open, since on phone that dropdown can
+                open low enough to sit behind this bar (DEV-51). */}
+            <div className={`sticky bottom-[4.5rem] md:bottom-4 z-30 mt-2 mb-2 bg-white/95 backdrop-blur border border-border rounded-2xl shadow-hover px-4 py-3 flex items-center justify-between gap-3 transition-opacity ${anyDropdownOpen ? 'opacity-0 pointer-events-none' : ''}`}>
                 <p className="hidden sm:block text-xs text-muted min-w-0 truncate">
                     {saving
                         ? 'Saving…'

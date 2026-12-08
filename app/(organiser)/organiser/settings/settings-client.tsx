@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { validateImageFile, prepareImage, storagePathFromUrl, friendlyUploadError } from '@/lib/compress-image'
+import { isPlausibleUrl } from '@/lib/validate-url'
 import type { OrganiserProfile } from '@/types'
 
 // The eight platforms shown in the design. Anything else already stored in social_links (e.g. "website") is preserved.
@@ -214,6 +215,10 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
 
     async function saveProfile(e: React.FormEvent) {
         e.preventDefault()
+        if (website.trim() && !isPlausibleUrl(website)) {
+            setErr('profile', 'That website link doesn’t look valid.')
+            return
+        }
         setProfileSaving(true)
         const ok = await updateProfile('profile', { org_name: orgName, description, website, location: location || null })
         if (ok) flash(setProfileSaved)
@@ -221,6 +226,13 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     }
 
     async function saveSocialLinks() {
+        for (const p of PLATFORMS) {
+            const v = socialInputs[p.key]?.trim()
+            if (v && !isPlausibleUrl(v)) {
+                setErr('social', `Your ${p.label} link doesn’t look valid.`)
+                return
+            }
+        }
         setSocialSaving(true)
         // Keep anything stored under other keys (e.g. "website"); replace the eight platforms from the form
         const preserved = { ...(organiser.social_links || {}) }

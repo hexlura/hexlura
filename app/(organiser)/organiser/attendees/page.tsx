@@ -86,7 +86,7 @@ export default async function OrganiserAttendeesPage({ searchParams }: PageProps
                     </div>
                 )}
                 {eventList.map((e, i) => (
-                    <div key={e.id} className="bg-card rounded-2xl shadow-card p-5 flex items-center justify-between gap-4 hover:shadow-hover transition-shadow">
+                    <div key={e.id} className="bg-card rounded-2xl shadow-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:shadow-hover transition-shadow">
                         <div className="flex items-center gap-4 min-w-0">
                             <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
                             <div className="min-w-0">
@@ -99,7 +99,7 @@ export default async function OrganiserAttendeesPage({ searchParams }: PageProps
                         </div>
                         <Link
                             href={`/organiser/attendees?event=${e.id}#attendee-list`}
-                            className="px-4 py-2 bg-warm-red/10 text-accent text-sm font-semibold rounded-xl hover:bg-warm-red/20 transition-colors whitespace-nowrap shrink-0"
+                            className="px-4 py-2 bg-warm-red/10 text-accent text-sm font-semibold rounded-xl hover:bg-warm-red/20 transition-colors whitespace-nowrap shrink-0 text-center sm:self-auto self-stretch"
                         >
                             View Attendees →
                         </Link>

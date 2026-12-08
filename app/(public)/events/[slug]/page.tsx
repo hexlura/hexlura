@@ -311,18 +311,16 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                             </div>
                         )}
 
-                        {/* About */}
-                        <section className="mb-8">
-                            <h2 className={headingClass}>ABOUT THIS EVENT</h2>
-                            {event.description ? (
+                        {/* About — hidden entirely when there's nothing to show (DEV-22) */}
+                        {event.description && (
+                            <section className="mb-8">
+                                <h2 className={headingClass}>ABOUT THIS EVENT</h2>
                                 <div
                                     className="text-sm text-muted leading-relaxed [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_h2]:font-heading [&_h2]:text-xl [&_h2]:text-text [&_h2]:mt-5 [&_h2]:mb-2 [&_h3]:font-semibold [&_h3]:text-text [&_a]:text-accent [&_a]:underline"
                                     dangerouslySetInnerHTML={{ __html: sanitizeRichText(event.description) }}
                                 />
-                            ) : (
-                                <p className="text-sm text-muted">No description provided.</p>
-                            )}
-                        </section>
+                            </section>
+                        )}
 
                         {/* Location */}
                         <section className="mb-8">
@@ -348,10 +346,10 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                             })()}
                         </section>
 
-                        {/* Reviews */}
-                        <section>
-                            <h2 className={headingClass}>ATTENDEE REVIEWS</h2>
-                            {reviews.length > 0 ? (
+                        {/* Reviews — hidden entirely when there are none (DEV-22) */}
+                        {reviews.length > 0 && (
+                            <section>
+                                <h2 className={headingClass}>ATTENDEE REVIEWS</h2>
                                 <div className="space-y-4">
                                     {reviews.map((review: Review) => (
                                         <div key={review.id} className="bg-card rounded-2xl border border-border shadow-soft p-4">
@@ -365,12 +363,8 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                                         </div>
                                     ))}
                                 </div>
-                            ) : (
-                                <div className="p-8 text-center bg-card rounded-2xl border border-dashed border-border">
-                                    <p className="text-sm text-muted">No reviews yet for this event.</p>
-                                </div>
-                            )}
-                        </section>
+                            </section>
+                        )}
                     </div>
 
                     {/* ============ RIGHT: title, meta, tickets ============ */}

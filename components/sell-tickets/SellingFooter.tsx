@@ -17,7 +17,7 @@ const businessLinks = [
 const legalLinks = [
     { label: 'Privacy Policy', href: '/privacy' },
     { label: 'Terms of Service', href: '/terms' },
-    { label: 'Cookie Policy', href: '/cookie-policy' },
+    { label: 'Cookie Policy', href: '/cookies' },
 ]
 
 export default function SellingFooter({ ctaHref }: { ctaHref: string }) {

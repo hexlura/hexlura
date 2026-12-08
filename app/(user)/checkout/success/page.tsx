@@ -205,7 +205,7 @@ function SuccessContent() {
         }).format(new Date(booking.event.start_at))
         : ''
 
-    const downloadClass = 'flex-1 py-3 rounded-full bg-text text-white text-sm font-semibold hover:bg-black transition flex items-center justify-center'
+    const downloadClass = 'flex-1 px-4 py-3 rounded-full bg-text text-white text-sm font-semibold hover:bg-black transition flex items-center justify-center text-center'
 
     return (
         <div className="max-w-xl mx-auto py-10 text-center">
@@ -295,7 +295,7 @@ function SuccessContent() {
                                         ))}
                                     </div>
                                 )}
-                                <Link href="/events" className="flex-1 py-3 rounded-full border border-border text-sm font-semibold hover:bg-background transition flex items-center justify-center self-start sm:self-stretch">
+                                <Link href="/events" className="flex-1 px-4 py-3 rounded-full border border-border text-sm font-semibold hover:bg-background transition flex items-center justify-center text-center self-start sm:self-stretch">
                                     Browse More Events
                                 </Link>
                             </div>

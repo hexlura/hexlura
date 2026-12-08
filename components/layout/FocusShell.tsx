@@ -13,7 +13,7 @@ export function FocusShell({
     align?: 'center' | 'top'
 }) {
     return (
-        <div className="warm-theme min-h-screen flex flex-col">
+        <div className="warm-theme min-h-dvh flex flex-col">
             <header className="flex items-center justify-between px-6 py-4">
                 <Link href="/" className="font-heading text-3xl text-accent tracking-wider">
                     HEXLURA<sup className="text-[0.4em] align-super tracking-normal">®</sup>

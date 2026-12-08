@@ -106,6 +106,17 @@ export function ThemedSelect({
         if (open) place()
     }, [open])
 
+    // A page's own sticky/fixed bottom bar can sit in front of this panel even at a
+    // high z-index, if it lives in a different stacking context (e.g. a transformed
+    // ancestor). Broadcasting open state lets any such bar hide itself while a menu
+    // is open instead of relying on z-index alone (DEV-51).
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent('themed-select:open-change', { detail: { open } }))
+        return () => {
+            if (open) window.dispatchEvent(new CustomEvent('themed-select:open-change', { detail: { open: false } }))
+        }
+    }, [open])
+
     useEffect(() => {
         if (!open) return
         function onDown(e: MouseEvent) {

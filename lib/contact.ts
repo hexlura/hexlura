@@ -12,7 +12,7 @@ export type ContactTopic =
 
 export const CONTACT_TOPICS: { value: ContactTopic; label: string }[] = [
     { value: 'event_ticketing', label: 'Event ticketing' },
-    { value: 'organizer', label: 'Become an organizer' },
+    { value: 'organizer', label: 'Become an organiser' },
     { value: 'venue_partnership', label: 'Venue partnership' },
     { value: 'existing_event', label: 'Existing event support' },
     { value: 'corporate_private_event', label: 'Corporate / private event' },
