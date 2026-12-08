@@ -80,11 +80,15 @@ export default async function OrganiserProfilePage({ params }: { params: { slug:
     const serviceClient = createServiceClient();
     const slug = params.slug;
 
-    const { data: organiserData, error: organiserErr } = await serviceClient
-        .from('organiser_profiles')
-        .select('*, profile:profiles!organiser_profiles_user_id_fkey(avatar_url)')
-        .eq('slug', slug)
-        .single();
+    // These two don't depend on each other - was two sequential round trips, now one wait.
+    const [{ data: organiserData, error: organiserErr }, { data: { user } }] = await Promise.all([
+        serviceClient
+            .from('organiser_profiles')
+            .select('*, profile:profiles!organiser_profiles_user_id_fkey(avatar_url)')
+            .eq('slug', slug)
+            .single(),
+        supabase.auth.getUser(),
+    ]);
 
     if (organiserErr || !organiserData) {
         notFound();
@@ -98,124 +102,97 @@ export default async function OrganiserProfilePage({ params }: { params: { slug:
     };
     const now = new Date().toISOString();
 
-    // Fetch upcoming events (published, future)
-    const { data: upcomingData } = await supabase
-        .from('events')
-        .select('*, ticket_types(*)')
-        .eq('organiser_id', organiser.id)
-        .eq('status', 'published')
-        .eq('is_unlisted', false)
-        .or(`end_at.gte.${now},end_at.is.null`)
-        .order('start_at', { ascending: true })
-        .limit(10);
-
-    // Fetch past events
-    const { data: pastData } = await supabase
-        .from('events')
-        .select('*, ticket_types(*)')
-        .eq('organiser_id', organiser.id)
-        .eq('status', 'ended')
-        .eq('is_unlisted', false)
-        .order('start_at', { ascending: false })
-        .limit(6);
-
-    // All event IDs for reviews + can-review check
-    const { data: allEventRows } = await supabase
-        .from('events')
-        .select('id')
-        .eq('organiser_id', organiser.id);
+    // None of these depend on each other - was 6 sequential round trips (DEV-20).
+    const [
+        { data: upcomingData },
+        { data: pastData },
+        { data: allEventRows },
+        { count: totalEventsCount },
+        { count: followerCount },
+        { data: portfolioData, error: portfolioError },
+        listingFees,
+    ] = await Promise.all([
+        supabase
+            .from('events')
+            .select('*, ticket_types(*)')
+            .eq('organiser_id', organiser.id)
+            .eq('status', 'published')
+            .eq('is_unlisted', false)
+            .or(`end_at.gte.${now},end_at.is.null`)
+            .order('start_at', { ascending: true })
+            .limit(10),
+        supabase
+            .from('events')
+            .select('*, ticket_types(*)')
+            .eq('organiser_id', organiser.id)
+            .eq('status', 'ended')
+            .eq('is_unlisted', false)
+            .order('start_at', { ascending: false })
+            .limit(6),
+        supabase
+            .from('events')
+            .select('id')
+            .eq('organiser_id', organiser.id),
+        supabase
+            .from('events')
+            .select('*', { count: 'exact', head: true })
+            .eq('organiser_id', organiser.id)
+            .eq('is_unlisted', false)
+            .in('status', ['published', 'ended']),
+        supabase
+            .from('follows')
+            .select('*', { count: 'exact', head: true })
+            .eq('organiser_id', organiser.id),
+        supabase
+            .from('organiser_portfolio')
+            .select('id, type, url, thumbnail_url, caption, display_order')
+            .eq('organiser_id', organiser.id)
+            .eq('is_active', true)
+            .order('display_order', { ascending: true })
+            .limit(20),
+        getListingFees(),
+    ]);
 
     const allEventIds = (allEventRows || []).map((e: { id: string }) => e.id);
 
     const upcomingEvents = (upcomingData || []).map(ev => ({ ...ev, organiser })) as Event[];
     const pastEvents = (pastData || []).map(ev => ({ ...ev, organiser })) as Event[];
 
-    // Total published events count
-    const { count: totalEventsCount } = await supabase
-        .from('events')
-        .select('*', { count: 'exact', head: true })
-        .eq('organiser_id', organiser.id)
-        .eq('is_unlisted', false)
-        .in('status', ['published', 'ended'])
-
-    // Follower count
-    const { count: followerCount } = await supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .eq('organiser_id', organiser.id);
-
-    // Current user + follow status
-    const { data: { user } } = await supabase.auth.getUser();
-    let userFollowing = false;
-    if (user) {
-        const { data: followRow } = await supabase
-            .from('follows')
-            .select('id')
-            .eq('organiser_id', organiser.id)
-            .eq('user_id', user.id)
-            .single();
-        userFollowing = !!followRow;
-    }
-
-    // Reviews
-    let reviews: (Review & { user?: { full_name: string | null } })[] = [];
-    let averageRating = 0;
-    let reviewCount = 0;
-
-    if (allEventIds.length > 0) {
-        const { data: reviewsData } = await supabase
-            .from('reviews')
-            .select('*, user:profiles(full_name)')
-            .in('event_id', allEventIds)
-            .eq('is_visible', true)
-            .order('created_at', { ascending: false });
-
-        reviews = reviewsData || [];
-        reviewCount = reviews.length;
-        if (reviewCount > 0) {
-            const sum = reviews.reduce((acc, r) => acc + (r.rating ?? 0), 0);
-            averageRating = sum / reviewCount;
-        }
-    }
-
-    // Portfolio items
     let portfolio: { id: string; type: 'photo' | 'video'; url: string; thumbnail_url: string | null; caption: string | null; display_order: number }[] = [];
-    const { data: portfolioData, error: portfolioError } = await supabase
-        .from('organiser_portfolio')
-        .select('id, type, url, thumbnail_url, caption, display_order')
-        .eq('organiser_id', organiser.id)
-        .eq('is_active', true)
-        .order('display_order', { ascending: true })
-        .limit(20);
     if (!portfolioError && portfolioData) {
         portfolio = portfolioData as typeof portfolio;
     }
 
-    // Can user review?
-    let canReview = false;
-    let hasReviewed = false;
-    if (user && allEventIds.length > 0) {
-        const { data: booking } = await supabase
-            .from('bookings')
-            .select('id')
-            .eq('user_id', user.id)
-            .eq('status', 'confirmed')
-            .in('event_id', allEventIds)
-            .limit(1)
-            .single();
-        canReview = !!booking;
-        if (canReview) {
-            const { data: existingReview } = await supabase
-                .from('reviews')
-                .select('id')
-                .eq('user_id', user.id)
-                .in('event_id', allEventIds)
-                .single();
-            hasReviewed = !!existingReview;
-        }
-    }
+    // These three depend on `user` and/or `allEventIds`, but not on each other.
+    const [followRowResult, reviewsResult, canReviewBookingResult] = await Promise.all([
+        user
+            ? supabase.from('follows').select('id').eq('organiser_id', organiser.id).eq('user_id', user.id).single()
+            : Promise.resolve({ data: null }),
+        allEventIds.length > 0
+            ? supabase.from('reviews').select('*, user:profiles(full_name)').in('event_id', allEventIds).eq('is_visible', true).order('created_at', { ascending: false })
+            : Promise.resolve({ data: [] as (Review & { user?: { full_name: string | null } })[] }),
+        (user && allEventIds.length > 0)
+            ? supabase.from('bookings').select('id').eq('user_id', user.id).eq('status', 'confirmed').in('event_id', allEventIds).limit(1).single()
+            : Promise.resolve({ data: null }),
+    ]);
 
-    const listingFees = await getListingFees();
+    const userFollowing = !!followRowResult.data;
+
+    const reviews = reviewsResult.data || [];
+    const reviewCount = reviews.length;
+    const averageRating = reviewCount > 0 ? reviews.reduce((acc, r) => acc + (r.rating ?? 0), 0) / reviewCount : 0;
+
+    const canReview = !!canReviewBookingResult.data;
+    let hasReviewed = false;
+    if (canReview) {
+        const { data: existingReview } = await supabase
+            .from('reviews')
+            .select('id')
+            .eq('user_id', user!.id)
+            .in('event_id', allEventIds)
+            .single();
+        hasReviewed = !!existingReview;
+    }
 
     const h2 = 'font-heading text-2xl lg:text-3xl tracking-wide'
     const countPill = 'ml-2 text-xs font-semibold px-2.5 py-1 rounded-full bg-border align-middle'
