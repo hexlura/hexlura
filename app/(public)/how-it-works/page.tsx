@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getStaticPageMetadata } from '@/lib/seo'
+import { getFeeConfig, formatPence } from '@/lib/fees'
 import type { Metadata } from 'next'
 
 export const revalidate = 300
@@ -10,13 +11,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Step = { title: string; body: string }
 
-const BUYER_STEPS: Step[] = [
-    { title: 'Find an event', body: 'Browse events by city or category. Use the Find Events page to discover what’s on near you.' },
-    { title: 'Select your tickets', body: 'Choose your ticket type and quantity. See the full price breakdown including booking fee before you pay.' },
-    { title: 'Pay securely', body: 'Pay by card through our secure Stripe-powered checkout. Your payment is protected.' },
-    { title: 'Get your tickets', body: 'Receive a confirmation email with your PDF ticket containing your unique QR code. Download and save it to your phone.' },
-    { title: 'Show up and enjoy', body: 'Show your QR code at the door. Each QR code is valid for one scan only.' },
-]
+function buyerSteps(feeNote: string): Step[] {
+    return [
+        { title: 'Find an event', body: 'Browse events by city or category. Use the Find Events page to discover what’s on near you.' },
+        { title: 'Select your tickets', body: `Choose your ticket type and quantity. See the full price breakdown before you pay. ${feeNote}` },
+        { title: 'Pay securely', body: 'Pay by card through our secure Stripe-powered checkout. Your payment is protected.' },
+        { title: 'Get your tickets', body: 'Receive a confirmation email with your PDF ticket containing your unique QR code. Download and save it to your phone.' },
+        { title: 'Show up and enjoy', body: 'Show your QR code at the door. Each QR code is valid for one scan only.' },
+    ]
+}
 
 const ORGANISER_STEPS: Step[] = [
     { title: 'Create an account', body: 'Register and select “I want to sell tickets” to set up your organiser profile.' },
@@ -43,7 +46,12 @@ function Steps({ steps, circle }: { steps: Step[]; circle: string }) {
     )
 }
 
-export default function HowItWorksPage() {
+export default async function HowItWorksPage() {
+    const fee = await getFeeConfig()
+    const feeNote = fee.percent > 0 || fee.processingFeePence > 0
+        ? `A booking fee (${fee.percent}% per ticket, min ${formatPence(fee.minPence)}, max ${formatPence(fee.maxPence)}) plus a flat ${formatPence(fee.processingFeePence)} order processing fee are added on top — you always see the total before you pay.`
+        : ''
+
     return (
         <div style={{ background: '#1A0E0C' }} className="text-white">
             <div className="max-w-3xl mx-auto px-6 lg:px-10 py-16">
@@ -52,7 +60,7 @@ export default function HowItWorksPage() {
 
                 <section className="mb-20">
                     <h2 className="font-heading text-3xl text-accent tracking-wide mb-8">FOR TICKET BUYERS</h2>
-                    <Steps steps={BUYER_STEPS} circle="bg-accent text-white" />
+                    <Steps steps={buyerSteps(feeNote)} circle="bg-accent text-white" />
                 </section>
 
                 <section>
