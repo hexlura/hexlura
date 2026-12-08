@@ -10,7 +10,7 @@ export default async function AccountPage() {
     const { data: { user } } = await supabase.auth.getUser()
 
     if (!user) {
-        redirect('/auth/login')
+        redirect('/auth/login?next=/account')
     }
 
     // Service client for profile reads — bypasses RLS so role is always correct

@@ -12,7 +12,7 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
     const { data: { user } } = await supabase.auth.getUser()
 
     if (!user) {
-        redirect('/auth/login')
+        redirect(`/auth/login?next=${encodeURIComponent(`/bookings/${params.ref}`)}`)
     }
 
     const { data: bookingRaw } = await supabase

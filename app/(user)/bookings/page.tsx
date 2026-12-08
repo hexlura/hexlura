@@ -8,7 +8,7 @@ export default async function BookingsPage() {
     const { data: { user } } = await supabase.auth.getUser()
 
     if (!user) {
-        redirect('/auth/login')
+        redirect('/auth/login?next=/bookings')
     }
 
     const { data: bookingsRaw } = await supabase

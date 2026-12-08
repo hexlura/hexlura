@@ -84,7 +84,7 @@ export default function AccountSettingsPage() {
     useEffect(() => {
         async function load() {
             const { data: { user } } = await supabase.auth.getUser()
-            if (!user) { router.push('/auth/login'); return }
+            if (!user) { router.push('/auth/login?next=/account/settings'); return }
             setUserId(user.id)
             setEmail(user.email || '')
 
