@@ -147,7 +147,12 @@ export default function BrowseEventsClient() {
         .eq('is_unlisted', false)
         .or(`end_at.gte.${new Date().toISOString()},end_at.is.null`)
 
-      if (query) q = q.ilike('title', `%${query.replace(/[\\%_]/g, m => '\\' + m)}%`)
+      if (query) {
+        // PostgREST's or() syntax uses commas/parens for grouping, so strip them from the
+        // search text rather than try to escape them; %, _ and \ still need SQL-ilike escaping.
+        const esc = query.replace(/[(),]/g, ' ').trim().replace(/[\\%_]/g, m => '\\' + m)
+        if (esc) q = q.or(`title.ilike.%${esc}%,description.ilike.%${esc}%,category.ilike.%${esc}%`)
+      }
       if (category && category !== 'All') q = q.eq('category', category)
       if (location && location !== 'Any') q = q.ilike('venue_city', `%${location.replace(/[\\%_]/g, m => '\\' + m)}%`)
 
