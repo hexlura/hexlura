@@ -564,13 +564,13 @@ export default function SellTicketsDemoClient({ ctaHref }: { ctaHref: string }) 
           READY TO START SELLING?
         </h2>
         <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 18, color: '#666677', maxWidth: 500, margin: '16px auto 40px', lineHeight: 1.6 }}>
-          Join hundreds of UK organisers already selling on Hexlura. Free to start. No contracts. Cancel anytime.
+          Join hundreds of UK organisers already selling on Hexlura. No contracts. Cancel anytime.
         </p>
         <Link href={ctaHref} style={{
           display: 'inline-block', background: '#E63950', color: '#fff', padding: '18px 48px', fontSize: 18,
           fontWeight: 600, borderRadius: 2, textDecoration: 'none', fontFamily: 'DM Sans, sans-serif',
         }}>
-          Create Your Free Account
+          Create Your Organiser Account
         </Link>
         <div style={{ marginTop: 16 }}>
           <Link href="/auth/login" style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 14, color: '#666677', textDecoration: 'none' }}>

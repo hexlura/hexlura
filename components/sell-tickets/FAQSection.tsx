@@ -5,16 +5,16 @@ import Image from 'next/image'
 
 const faqs = [
     {
-        q: 'Do you really take 0% commission?',
-        a: "Yes, exactly 0%. Hexlura takes £0 commission from your ticket sales. Unlike traditional ticketing platforms that charge heavy platform fees, we let you keep 100% of your ticket revenue. You only cover standard payment processing fees charged directly by Stripe.",
+        q: 'Do you take a cut of my ticket price?',
+        a: "No. You keep 100% of your ticket price — nothing is ever deducted from your proceeds. Our booking fee is a small amount added on top for the buyer to pay, not taken out of what you earn.",
     },
     {
         q: 'When do I get paid?',
-        a: 'Instantly / Direct Payouts! Because Hexlura integrates directly with your own Stripe Connect account, ticket revenues are transferred straight into your connected bank account as sales happen—no waiting until the event is over to get your money.',
+        a: 'Connect your own Stripe account and each sale is credited to it as the buyer pays. Prefer manual payouts instead? Request a withdrawal after your event and it’s released within 2 days of your request.',
     },
     {
         q: 'Is there a monthly or setup fee?',
-        a: "No hidden costs, no setup fees, and no monthly subscription required to list your events. You can sign up, create an event, and start selling tickets completely free.",
+        a: "No hidden costs, no setup fees, and no monthly subscription required to list your events. Sign up, create an event, and start selling tickets straight away.",
     },
     {
         q: 'How do customer check-ins work on the event day?',

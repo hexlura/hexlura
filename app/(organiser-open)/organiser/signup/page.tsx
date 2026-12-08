@@ -45,7 +45,7 @@ export default async function OrganiserSignupPage() {
 
                     <ul className="space-y-5 max-w-sm">
                         {[
-                            ['0% commission, always', 'You keep 100% of your ticket price — every time.'],
+                            ['You keep 100% of your ticket price', 'Nothing is ever deducted from your proceeds.'],
                             ['Per-sale Stripe payouts', 'Every ticket sale transfers straight to your own Stripe account.'],
                             ['Built-in door scanning', 'QR check-in app for staff on the night, included free.'],
                             ['Full attendee data', 'Names, emails and marketing lists — yours to keep.'],

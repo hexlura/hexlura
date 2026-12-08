@@ -291,10 +291,10 @@ export default async function HomePage() {
                             <div className="rounded-2xl shadow-hover bg-text flex flex-col justify-center px-5" style={{ aspectRatio: '2 / 3', background: '#1A0E0C' }}>
                                 <p className="text-accent text-xs font-bold mb-2 tracking-wide">FOR ORGANISERS</p>
                                 <p className="text-white font-heading text-3xl leading-none mb-3">SELLING<br />TICKETS?</p>
-                                <span className="text-white/60 text-xs group-hover:text-white transition">Start free →</span>
+                                <span className="text-white/60 text-xs group-hover:text-white transition">List it →</span>
                             </div>
                             <div className="pt-3">
-                                <p className="text-xs text-muted">Free to start, no lock-in</p>
+                                <p className="text-xs text-muted">We help you promote it</p>
                             </div>
                         </Link>
                     </div>
@@ -399,7 +399,7 @@ export default async function HomePage() {
                             <p className="text-accent font-semibold text-sm mb-2 tracking-wide">SELLING TICKETS?</p>
                             <h2 className="font-heading text-4xl lg:text-5xl leading-none text-white mb-4">GROW YOUR EVENTS<br />WITH HEXLURA</h2>
                             <p className="text-white/60 mb-6">
-                                Free to start. Connect Stripe, publish your event, and start selling in minutes — no setup fee, no lock-in.
+                                List it, and we&apos;ll help you promote it. Connect Stripe, publish your event, and start selling in minutes.
                             </p>
                             <Link
                                 href="/business"

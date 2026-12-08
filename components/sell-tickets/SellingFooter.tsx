@@ -47,7 +47,7 @@ export default function SellingFooter({ ctaHref }: { ctaHref: string }) {
                                 href={ctaHref}
                                 className={`${styles.btnPrimary} bg-hexred text-white font-bold py-4 px-8 rounded-full text-center uppercase tracking-wider text-sm shadow-[0_0_30px_rgba(234,40,69,0.5)]`}
                             >
-                                Create your free account
+                                Create your organiser account
                             </Link>
                             <Link
                                 href="/contact"

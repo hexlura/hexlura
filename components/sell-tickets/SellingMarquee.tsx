@@ -2,8 +2,7 @@ import styles from './selling.module.css'
 
 const MESSAGE = (
     <span className="flex items-center gap-3 px-6">
-        0% commission <span className="w-1 h-1 rounded-full bg-hexred" /> 100% face value{' '}
-        <span className="w-1 h-1 rounded-full bg-hexred" /> payouts in 2 days{' '}
+        you keep 100% of your ticket price <span className="w-1 h-1 rounded-full bg-hexred" /> get paid as you sell with stripe connect{' '}
         <span className="w-1 h-1 rounded-full bg-hexred" /> no monthly fee <span className="w-1 h-1 rounded-full bg-hexred" />
     </span>
 )

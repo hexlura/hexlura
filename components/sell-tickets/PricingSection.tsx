@@ -33,7 +33,7 @@ export default function PricingSection({ ctaHref }: { ctaHref: string }) {
                             CHOOSE YOUR <span className="text-white">ARSENAL.</span>
                         </h2>
                         <p className="text-gray-400 max-w-2xl mx-auto text-lg">
-                            0% commission on every ticket you sell. Upgrade your toolkit to drive massive growth, run complex
+                            You keep 100% of your ticket price. Upgrade your toolkit to drive massive growth, run complex
                             campaigns, and dominate your marketing.
                         </p>
                     </div>
@@ -49,8 +49,8 @@ export default function PricingSection({ ctaHref }: { ctaHref: string }) {
                                 Everything you need to list an event and sell out fast.
                             </p>
                             <ul className="space-y-4 mb-8 text-sm">
-                                <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />0% commission on tickets</li>
-                                <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />Instant payouts in 2 days</li>
+                                <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />Get paid as you sell with Stripe Connect</li>
+                                <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />Manual payout released within 2 days of request</li>
                                 <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />QR code scanning app</li>
                                 <li className="flex items-center gap-3"><span className="w-1.5 h-1.5 rounded-full bg-hexred" />Full buyer data access</li>
                             </ul>

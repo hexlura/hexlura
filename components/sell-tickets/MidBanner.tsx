@@ -87,7 +87,7 @@ export default function MidBanner({ ctaHref }: { ctaHref: string }) {
                 <>
                     <div className="inline-flex items-center gap-2 border border-hexred/50 text-hexred px-4 py-1.5 rounded-full font-mono text-xs uppercase tracking-widest mb-8">
                         <span className="w-1.5 h-1.5 rounded-full bg-hexred animate-pulse" />
-                        0% commission, always
+                        We never touch your ticket price
                     </div>
 
                     <h2 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tighter leading-[0.92] mb-8">
@@ -105,7 +105,7 @@ export default function MidBanner({ ctaHref }: { ctaHref: string }) {
                         href={ctaHref}
                         className={`${styles.btnPrimary} inline-block bg-hexred text-white font-bold py-5 px-10 rounded-full uppercase tracking-wider text-sm shadow-[0_20px_50px_-12px_rgba(234,40,69,0.6)]`}
                     >
-                        Start selling, 0% commission
+                        List it. We help you promote it.
                     </Link>
                 </>
             </Reveal>
