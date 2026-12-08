@@ -74,7 +74,7 @@ export default function SellingFooter({ ctaHref }: { ctaHref: string }) {
                         </p>
                         <div className="flex space-x-4 mt-6">
                             <a
-                                href="https://www.instagram.com/hexlura"
+                                href="https://www.instagram.com/hexlura_official"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Instagram"
@@ -98,7 +98,7 @@ export default function SellingFooter({ ctaHref }: { ctaHref: string }) {
                                 </svg>
                             </a>
                             <a
-                                href="https://www.tiktok.com/@hexlura"
+                                href="https://www.tiktok.com/@hexlura_official"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="TikTok"
