@@ -385,11 +385,11 @@ export async function POST(request: NextRequest) {
         for (const item of items) {
             const { data: ticketType } = await adminClient
                 .from('ticket_types')
-                .select('is_group, group_size')
+                .select('is_group, group_size, price_pence')
                 .eq('id', item.ticket_type_id)
                 .single()
 
-            const tt = ticketType as { is_group?: boolean; group_size?: number } | null
+            const tt = ticketType as { is_group?: boolean; group_size?: number; price_pence?: number } | null
             const totalRows = (tt?.is_group && (tt.group_size || 1) > 1)
                 ? item.quantity * (tt.group_size || 1)
                 : item.quantity
@@ -399,7 +399,9 @@ export async function POST(request: NextRequest) {
                     booking_id: booking.id,
                     ticket_type_id: item.ticket_type_id,
                     quantity: 1,
-                    unit_price_pence: 0,
+                    // Face value, not the discounted amount - booking.discount_pence carries the
+                    // discount so the breakdown reads "face value, minus discount" and adds up (DEV-38).
+                    unit_price_pence: tt?.price_pence || 0,
                     attendee_name: attendee_details.full_name,
                     attendee_email: attendee_details.email,
                     qr_code: randomUUID(),
