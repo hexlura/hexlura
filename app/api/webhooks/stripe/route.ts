@@ -8,6 +8,7 @@ import NewBookingOrganiser from '@/emails/new-booking-organiser'
 import PayoutFailedAdmin from '@/emails/payout-failed-admin'
 import { sendOrganiserIdentityVerifiedEmail } from '@/lib/email'
 import { processPaymentIntentSucceeded } from '@/lib/process-payment-success'
+import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 import { refundPayment } from '@/lib/stripe-refund'
 import { syncRefundedCharge } from '@/lib/sync-stripe-refund'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
@@ -506,11 +507,14 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
     for (const item of items) {
         const { data: ticketType } = await supabase
             .from('ticket_types')
-            .select('price_pence, is_group, group_size')
+            .select('price_pence, is_group, group_size, name, quantity_total, quantity_sold')
             .eq('id', item.ticket_type_id)
             .single()
 
-        const tt = ticketType as { price_pence: number; is_group?: boolean; group_size?: number } | null
+        const tt = ticketType as {
+            price_pence: number; is_group?: boolean; group_size?: number
+            name: string; quantity_total: number; quantity_sold: number
+        } | null
 
         if (tt?.is_group && (tt.group_size || 1) > 1) {
             const totalMembers = item.quantity * (tt.group_size || 1)
@@ -566,12 +570,31 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
                 .from('ticket_types')
                 .update({ quantity_sold: (current?.quantity_sold ?? 0) + item.quantity })
                 .eq('id', item.ticket_type_id)
+            if (tt) {
+                void notifyStockLevelIfCrossed(supabase, {
+                    ticketTypeId: item.ticket_type_id,
+                    quantitySoldBefore: current?.quantity_sold ?? 0,
+                    quantitySoldAfter: (current?.quantity_sold ?? 0) + item.quantity,
+                    quantityTotal: tt.quantity_total,
+                    ticketTypeName: tt.name,
+                    eventId,
+                })
+            }
         } else if (incremented === false) {
             // RPC ran fine and correctly refused — no capacity left. Refund and cancel.
             console.error(`Oversold on commit: ${item.ticket_type_id} — refunding and cancelling booking ${booking.id}`)
             await refundPayment({ paymentIntentId })
             await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', booking.id)
             return
+        } else if (tt) {
+            void notifyStockLevelIfCrossed(supabase, {
+                ticketTypeId: item.ticket_type_id,
+                quantitySoldBefore: tt.quantity_sold,
+                quantitySoldAfter: tt.quantity_sold + item.quantity,
+                quantityTotal: tt.quantity_total,
+                ticketTypeName: tt.name,
+                eventId,
+            })
         }
     }
 

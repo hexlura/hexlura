@@ -12,6 +12,7 @@ import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descr
 import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { notifyAdmins } from '@/lib/notify-admins'
+import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -187,11 +188,14 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
     for (const item of items) {
         const { data: ticketType } = await supabase
             .from('ticket_types')
-            .select('price_pence, is_group, group_size')
+            .select('price_pence, is_group, group_size, name, quantity_total, quantity_sold')
             .eq('id', item.ticket_type_id)
             .single()
 
-        const tt = ticketType as { price_pence: number; is_group?: boolean; group_size?: number } | null
+        const tt = ticketType as {
+            price_pence: number; is_group?: boolean; group_size?: number
+            name: string; quantity_total: number; quantity_sold: number
+        } | null
 
         if (tt?.is_group && (tt.group_size || 1) > 1) {
             const totalMembers = item.quantity * (tt.group_size || 1)
@@ -248,6 +252,16 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
                 .update({ quantity_sold: (current?.quantity_sold ?? 0) + item.quantity })
                 .eq('id', item.ticket_type_id)
             incrementedItems.push({ ticket_type_id: item.ticket_type_id, quantity: item.quantity })
+            if (tt) {
+                void notifyStockLevelIfCrossed(supabase, {
+                    ticketTypeId: item.ticket_type_id,
+                    quantitySoldBefore: current?.quantity_sold ?? 0,
+                    quantitySoldAfter: (current?.quantity_sold ?? 0) + item.quantity,
+                    quantityTotal: tt.quantity_total,
+                    ticketTypeName: tt.name,
+                    eventId,
+                })
+            }
         } else if (incremented === false) {
             // RPC ran fine and correctly refused — no capacity left. Release any earlier items in
             // this same order that already incremented, then refund and cancel.
@@ -264,6 +278,16 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
             return
         } else {
             incrementedItems.push({ ticket_type_id: item.ticket_type_id, quantity: item.quantity })
+            if (tt) {
+                void notifyStockLevelIfCrossed(supabase, {
+                    ticketTypeId: item.ticket_type_id,
+                    quantitySoldBefore: tt.quantity_sold,
+                    quantitySoldAfter: tt.quantity_sold + item.quantity,
+                    quantityTotal: tt.quantity_total,
+                    ticketTypeName: tt.name,
+                    eventId,
+                })
+            }
         }
     }
 

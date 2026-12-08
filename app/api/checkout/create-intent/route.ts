@@ -13,6 +13,7 @@ import { isDeductionActive } from '@/lib/promoter-commission'
 import { isGuestCheckoutEnabled, GUEST_CHECKOUT_DISABLED_MESSAGE } from '@/lib/guest-checkout'
 import { parseCartLines, maxPerOrder } from '@/lib/checkout-items'
 import { findPromoByCode } from '@/lib/promo-lookup'
+import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -311,6 +312,12 @@ export async function POST(request: NextRequest) {
         }
 
         for (const item of items) {
+            const { data: ttBefore } = await adminClient
+                .from('ticket_types')
+                .select('name, quantity_total, quantity_sold')
+                .eq('id', item.ticket_type_id)
+                .single()
+
             const { data: ok, error: stockErr } = await adminClient.rpc('increment_quantity_sold', {
                 p_ticket_type_id: item.ticket_type_id,
                 p_quantity: item.quantity,
@@ -324,6 +331,16 @@ export async function POST(request: NextRequest) {
                 )
             }
             claimedStock.push(item)
+            if (ttBefore) {
+                void notifyStockLevelIfCrossed(adminClient, {
+                    ticketTypeId: item.ticket_type_id,
+                    quantitySoldBefore: ttBefore.quantity_sold,
+                    quantitySoldAfter: ttBefore.quantity_sold + item.quantity,
+                    quantityTotal: ttBefore.quantity_total,
+                    ticketTypeName: ttBefore.name,
+                    eventId: event_id,
+                })
+            }
         }
 
         if (promoCodeId) {
