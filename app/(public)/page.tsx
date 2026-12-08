@@ -51,7 +51,7 @@ export default async function HomePage() {
     const now = new Date().toISOString();
     const weekAhead = new Date(Date.now() + 7 * 86400000).toISOString();
 
-    const [{ count: thisWeekCount }, { data: eventsRaw }, { data: pastEventsRaw }, { data: citiesRaw }, { data: categoriesRaw }, { data: featuredRaw }, { data: partnersRaw }, pageControls, listingFees, homeTheme] = await Promise.all([
+    const [{ count: thisWeekCount }, { data: eventsRaw }, { data: citiesRaw }, { data: categoriesRaw }, { data: featuredRaw }, { data: partnersRaw }, pageControls, listingFees, homeTheme] = await Promise.all([
         supabase
             .from('events')
             .select('id', { count: 'exact', head: true })
@@ -66,12 +66,6 @@ export default async function HomePage() {
             .eq('is_unlisted', false)
             .or(`end_at.gte.${now},end_at.is.null`)
             .order('start_at', { ascending: true }),
-        supabase
-            .from('events')
-            .select('*, ticket_types(*)')
-            .eq('status', 'ended')
-            .eq('is_unlisted', false)
-            .order('start_at', { ascending: false }),
         supabase
             .from('cities')
             .select('*')
@@ -106,9 +100,6 @@ export default async function HomePage() {
     const upcomingEventsVisible = isSectionVisible(pageControls, HOME_SECTION_KEYS.UPCOMING_EVENTS);
 
     const events = (eventsRaw || []) as Event[];
-    const pastEvents = (pastEventsRaw || []) as Event[];
-    // Upcoming first, then past events in the same grid so the homepage never looks empty.
-    const allEvents = [...events, ...pastEvents];
     const cities = (citiesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const categories = (categoriesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const partners = (partnersRaw || []).filter(p => !!p.image_url) as Array<{ name: string; image_url: string }>;
@@ -368,14 +359,14 @@ export default async function HomePage() {
                         <Link href="/events" className={cardTextBtn}>View All →</Link>
                     </div>
 
-                    {allEvents.length === 0 ? (
+                    {events.length === 0 ? (
                         <div className="py-12 text-center text-muted bg-card rounded-2xl border border-dashed border-border">
                             No events yet. Check back soon!
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
-                            {allEvents.map((event, i) => (
-                                <EventCard key={event.id} event={event} priority={i < 5} ended={i >= events.length} sticker={season && i % 3 === 1 ? season.sticker : undefined} />
+                            {events.map((event, i) => (
+                                <EventCard key={event.id} event={event} priority={i < 5} sticker={season && i % 3 === 1 ? season.sticker : undefined} />
                             ))}
                         </div>
                     )}
