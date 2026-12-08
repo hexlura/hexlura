@@ -41,3 +41,9 @@ export function maxPerOrder(ticketType: { max_per_order?: number | null }): numb
     const cap = ticketType.max_per_order
     return typeof cap === 'number' && cap > 0 ? cap : DEFAULT_MAX_PER_ORDER
 }
+
+/** The per-order minimum for a ticket type (its min_per_order, else 1). */
+export function minPerOrder(ticketType: { min_per_order?: number | null }): number {
+    const min = ticketType.min_per_order
+    return typeof min === 'number' && min > 0 ? min : 1
+}

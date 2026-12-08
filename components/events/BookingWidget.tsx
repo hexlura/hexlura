@@ -318,6 +318,7 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                     const isSoldOut = isTicketSoldOut(ticket);
                     const quantity = selectedTickets[ticket.id] || 0;
                     const maxQty = ticket.max_per_order || 10;
+                    const minQty = ticket.min_per_order && ticket.min_per_order > 1 ? ticket.min_per_order : 1;
                     const isExpanded = expanded[ticket.id] || false;
 
                     // All-in price of this ticket bought on its own: booking fee plus the per-order fee
@@ -367,8 +368,12 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                             aria-label={`Quantity for ${ticket.name}`}
                                             className="bg-card border border-border rounded-lg px-2 py-1.5 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-warm-red/25"
                                         >
-                                            {Array.from({ length: Math.min(maxQty, available) + 1 }, (_, i) => (
-                                                <option key={i} value={i}>{i}</option>
+                                            <option value={0}>0</option>
+                                            {Array.from(
+                                                { length: Math.max(Math.min(maxQty, available) - minQty + 1, 0) },
+                                                (_, i) => minQty + i
+                                            ).map(n => (
+                                                <option key={n} value={n}>{n}</option>
                                             ))}
                                         </select>
                                     )}

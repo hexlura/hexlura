@@ -11,7 +11,7 @@ import { autoFollowOrganiser } from '@/lib/auto-follow'
 import { computeEligiblePence, type PromoCartLine } from '@/lib/promo-eligibility'
 import { isDeductionActive } from '@/lib/promoter-commission'
 import { isGuestCheckoutEnabled, GUEST_CHECKOUT_DISABLED_MESSAGE } from '@/lib/guest-checkout'
-import { parseCartLines, maxPerOrder } from '@/lib/checkout-items'
+import { parseCartLines, maxPerOrder, minPerOrder } from '@/lib/checkout-items'
 import { findPromoByCode } from '@/lib/promo-lookup'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 
@@ -148,6 +148,9 @@ export async function POST(request: NextRequest) {
 
         if (item.quantity > maxPerOrder(ticketType)) {
             return NextResponse.json({ error: `You can buy up to ${maxPerOrder(ticketType)} of: ${ticketType.name}` }, { status: 400 })
+        }
+        if (item.quantity < minPerOrder(ticketType)) {
+            return NextResponse.json({ error: `You must buy at least ${minPerOrder(ticketType)} of: ${ticketType.name}` }, { status: 400 })
         }
 
         // Check sale period

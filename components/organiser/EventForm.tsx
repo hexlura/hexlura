@@ -41,6 +41,7 @@ interface TicketTypeRow {
     description: string
     price_pence: number
     quantity_total: number
+    min_per_order: number
     max_per_order: number
     is_visible: boolean
     is_group: boolean
@@ -217,7 +218,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     // Section 03 — Ticket Types
     const defaultTicket: TicketTypeRow = {
         name: 'General Admission', description: '', price_pence: 0, priceStr: '',
-        quantity_total: 100, qtyStr: '100', max_per_order: 10, is_visible: true, sort_order: 0,
+        quantity_total: 100, qtyStr: '100', min_per_order: 1, max_per_order: 10, is_visible: true, sort_order: 0,
         sale_starts_at: '', sale_ends_at: '', is_group: false, group_size: 1, groupSizeStr: '1',
     }
     const [tickets, setTickets] = useState<TicketTypeRow[]>(
@@ -229,10 +230,11 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             priceStr: (tt.price_pence / 100).toFixed(2),
             quantity_total: tt.quantity_total,
             qtyStr: String(tt.quantity_total || ''),
+            min_per_order: tt.min_per_order || 1,
             max_per_order: tt.max_per_order,
             is_visible: tt.is_visible,
             sort_order: tt.sort_order,
-            sale_starts_at: tt.sale_starts_at || '',
+            sale_starts_at: toDatetimeLocal(tt.sale_starts_at),
             sale_ends_at: toDatetimeLocal(tt.sale_ends_at),
             is_group: (tt as TicketType & { is_group?: boolean }).is_group ?? false,
             group_size: (tt as TicketType & { group_size?: number }).group_size ?? 1,
@@ -245,6 +247,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     const [minAge, setMinAge] = useState(event?.min_age || 0)
     const [refundPolicy, setRefundPolicy] = useState(event?.refund_policy || REFUND_POLICIES[2])
     const [ticketAvailability, setTicketAvailability] = useState<'on_sale' | 'coming_soon'>(event?.ticket_availability || 'on_sale')
+    const [isUnlisted, setIsUnlisted] = useState(event?.is_unlisted ?? false)
+    const [unlistedSaving, setUnlistedSaving] = useState(false)
+    const [unlistedError, setUnlistedError] = useState('')
+
+    async function toggleUnlisted() {
+        if (!event?.id) return
+        const next = !isUnlisted
+        setUnlistedSaving(true)
+        setUnlistedError('')
+        const res = await fetch(`/api/organiser/events/${event.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_unlisted: next }),
+        })
+        if (res.ok) {
+            setIsUnlisted(next)
+        } else {
+            const json = await res.json().catch(() => ({}))
+            setUnlistedError(json.error || 'Failed to update.')
+        }
+        setUnlistedSaving(false)
+    }
 
     const [showTicketPresetModal, setShowTicketPresetModal] = useState(false)
 
@@ -288,10 +312,11 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                     priceStr: (tt.price_pence / 100).toFixed(2),
                     quantity_total: tt.quantity_total,
                     qtyStr: String(tt.quantity_total || ''),
+                    min_per_order: tt.min_per_order || 1,
                     max_per_order: tt.max_per_order,
                     is_visible: tt.is_visible,
                     sort_order: tt.sort_order,
-                    sale_starts_at: tt.sale_starts_at || '',
+                    sale_starts_at: toDatetimeLocal(tt.sale_starts_at),
                     sale_ends_at: toDatetimeLocal(tt.sale_ends_at),
                     is_group: (tt as Record<string, unknown>).is_group as boolean ?? false,
                     group_size: (tt as Record<string, unknown>).group_size as number ?? 1,
@@ -367,9 +392,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     function buildTicketPayload(tt: TicketTypeRow, sortOrder: number) {
         return {
             name: tt.name, description: tt.description, price_pence: tt.price_pence,
-            quantity_total: tt.quantity_total, max_per_order: tt.max_per_order,
+            quantity_total: tt.quantity_total, min_per_order: tt.min_per_order, max_per_order: tt.max_per_order,
             is_visible: tt.is_visible, sort_order: sortOrder,
-            sale_starts_at: tt.sale_starts_at || null, sale_ends_at: tt.sale_ends_at ? ukTimeToUTC(tt.sale_ends_at) : null,
+            sale_starts_at: tt.sale_starts_at ? ukTimeToUTC(tt.sale_starts_at) : null,
+            sale_ends_at: tt.sale_ends_at ? ukTimeToUTC(tt.sale_ends_at) : null,
             is_group: tt.is_group, group_size: tt.group_size,
         }
     }
@@ -1031,10 +1057,14 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                                 />
                             </div>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 mt-3">
                             <div className="sm:col-span-2">
                                 <label className={labelClass}>Description (optional)</label>
                                 <input type="text" value={tt.description} onChange={e => updateTicket(i, { description: e.target.value })} className={ticketInput} />
+                            </div>
+                            <div>
+                                <label className={labelClass}>Min per Order</label>
+                                <input type="number" min="1" max="100" value={tt.min_per_order} onChange={e => updateTicket(i, { min_per_order: parseInt(e.target.value) || 1 })} className={ticketInput} />
                             </div>
                             <div>
                                 <label className={labelClass}>Max per Order</label>
@@ -1054,16 +1084,29 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                                 </button>
                             </div>
                         </div>
-                        {/* Stop-selling date: after this the ticket shows as sold out, even if stock remains */}
-                        <div className="border-t border-border mt-3 pt-3">
-                            <label className={labelClass}>Stop selling on (optional)</label>
-                            <p className="text-xs text-muted mb-1.5">After this date and time this ticket shows as sold out, even if tickets are left</p>
-                            <DateTimePicker
-                                value={tt.sale_ends_at}
-                                onChange={val => updateTicket(i, { sale_ends_at: val })}
-                                placeholder="No stop date"
-                                className={ticketInput}
-                            />
+                        {/* Sale window: before start_at the ticket isn't purchasable yet; after
+                            end_at it shows as sold out even if stock remains */}
+                        <div className="border-t border-border mt-3 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label className={labelClass}>Start selling on (optional)</label>
+                                <p className="text-xs text-muted mb-1.5">Before this date and time this ticket isn&apos;t available to buy</p>
+                                <DateTimePicker
+                                    value={tt.sale_starts_at}
+                                    onChange={val => updateTicket(i, { sale_starts_at: val })}
+                                    placeholder="On sale immediately"
+                                    className={ticketInput}
+                                />
+                            </div>
+                            <div>
+                                <label className={labelClass}>Stop selling on (optional)</label>
+                                <p className="text-xs text-muted mb-1.5">After this date and time this ticket shows as sold out, even if tickets are left</p>
+                                <DateTimePicker
+                                    value={tt.sale_ends_at}
+                                    onChange={val => updateTicket(i, { sale_ends_at: val })}
+                                    placeholder="No stop date"
+                                    className={ticketInput}
+                                />
+                            </div>
                         </div>
                         {/* Group size (shown only for group tickets) */}
                         {tt.is_group && (
@@ -1098,8 +1141,12 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                         <label className={labelClass}>Minimum Age</label>
                         <ThemedSelect value={minAge} onChange={e => setMinAge(parseInt(e.target.value))} className={inputClass}>
                             <option value={0}>No restriction</option>
+                            <option value={5}>5+ (family-friendly)</option>
+                            <option value={12}>12+</option>
+                            <option value={14}>14+</option>
                             <option value={16}>16+</option>
                             <option value={18}>18+</option>
+                            <option value={21}>21+</option>
                         </ThemedSelect>
                     </div>
                     <div>
@@ -1119,6 +1166,30 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                 <p className="text-xs text-muted mt-3">
                     Choose &ldquo;Coming Soon&rdquo; if you haven&apos;t added tickets yet. Visitors will see &ldquo;Tickets Coming Soon&rdquo; instead of &ldquo;Sold Out&rdquo;.
                 </p>
+
+                <div className="border-t border-border mt-4 pt-4 flex items-center justify-between gap-3">
+                    <div>
+                        <p className="text-sm font-medium">Private event</p>
+                        <p className="text-xs text-muted mt-0.5">
+                            Hidden from search, browse and your organiser page — still fully bookable by anyone with the direct link.
+                        </p>
+                        {!event?.id && (
+                            <p className="text-xs text-muted mt-1">Save this event first to make it private.</p>
+                        )}
+                        {unlistedError && <p className="text-xs text-warm-red mt-1">{unlistedError}</p>}
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isUnlisted}
+                        aria-label="Private event"
+                        disabled={!event?.id || unlistedSaving}
+                        onClick={toggleUnlisted}
+                        className={`w-10 h-6 rounded-full relative transition-colors shrink-0 disabled:opacity-40 ${isUnlisted ? 'bg-accent' : 'bg-border'}`}
+                    >
+                        <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${isUnlisted ? 'right-1' : 'left-1'}`} />
+                    </button>
+                </div>
             </div>
 
             {/* Stripe not connected — blocks publish, drafts still allowed (only shown when the page passes stripeReady={false}) */}

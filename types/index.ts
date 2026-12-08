@@ -94,6 +94,7 @@ export interface TicketType {
     quantity_sold: number;
     sale_starts_at: string | null;
     sale_ends_at: string | null;
+    min_per_order: number;
     max_per_order: number;
     sort_order: number;
     is_visible: boolean;

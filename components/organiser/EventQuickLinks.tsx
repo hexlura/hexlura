@@ -19,6 +19,11 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
     const [deleting, setDeleting] = useState(false)
     const [deleteError, setDeleteError] = useState('')
     const [deleteSuccess, setDeleteSuccess] = useState(false)
+    const [showRepeatModal, setShowRepeatModal] = useState(false)
+    const [repeatDates, setRepeatDates] = useState<string[]>([''])
+    const [repeating, setRepeating] = useState(false)
+    const [repeatError, setRepeatError] = useState('')
+    const [repeatDone, setRepeatDone] = useState(0)
 
     async function handleDuplicate() {
         const res = await fetch(`/api/events/${eventId}/duplicate`, { method: 'POST' })
@@ -26,6 +31,32 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
             const data = await res.json()
             window.location.href = `/organiser/events/${data.id}`
         }
+    }
+
+    async function handleRepeat() {
+        const validDates = repeatDates.filter(d => d.trim())
+        if (validDates.length === 0) {
+            setRepeatError('Add at least one date.')
+            return
+        }
+        setRepeating(true)
+        setRepeatError('')
+        setRepeatDone(0)
+        for (const startAt of validDates) {
+            const res = await fetch(`/api/events/${eventId}/duplicate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ startAt: new Date(startAt).toISOString() }),
+            })
+            if (!res.ok) {
+                setRepeating(false)
+                setRepeatError(`Failed after creating ${repeatDone} of ${validDates.length}. The rest were skipped.`)
+                return
+            }
+            setRepeatDone(d => d + 1)
+        }
+        setRepeating(false)
+        setTimeout(() => { window.location.href = '/organiser/events' }, 1200)
     }
 
     async function handleCancel() {
@@ -83,6 +114,13 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
                     <Link href={`/organiser/events/${eventId}/promo-codes`} className={linkClass}>Promo Codes <span>→</span></Link>
                     <Link href={`/organiser/events/${eventId}/checkin`} className={linkClass}>Check-in Scanner <span>→</span></Link>
                     <button type="button" onClick={handleDuplicate} className={`${linkClass} w-full text-left`}>Duplicate Event <span>→</span></button>
+                    <button
+                        type="button"
+                        onClick={() => { setShowRepeatModal(true); setRepeatDates(['']); setRepeatError(''); setRepeatDone(0) }}
+                        className={`${linkClass} w-full text-left`}
+                    >
+                        Repeat on More Dates <span>→</span>
+                    </button>
                     {!['cancelled', 'ended', 'deleted'].includes(status) && (
                         <button type="button" onClick={() => setShowCancelModal(true)} className={dangerClass}>Cancel Event <span>→</span></button>
                     )}
@@ -166,6 +204,56 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
                                 </div>
                             </>
                         )}
+                    </div>
+                </div>
+            )}
+            {/* Repeat on more dates modal */}
+            {showRepeatModal && (
+                <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+                    <div className="bg-card rounded-2xl shadow-hover p-6 max-w-sm w-full">
+                        <h3 className="font-heading text-xl text-text mb-2">Repeat on More Dates</h3>
+                        <p className="text-sm text-muted mb-4">
+                            Creates a separate draft event — same details and tickets — for each date below, so you can review and publish each one.
+                        </p>
+                        <div className="flex flex-col gap-2 mb-3">
+                            {repeatDates.map((d, i) => (
+                                <div key={i} className="flex items-center gap-2">
+                                    <input
+                                        type="datetime-local"
+                                        value={d}
+                                        onChange={e => setRepeatDates(prev => prev.map((v, idx) => idx === i ? e.target.value : v))}
+                                        className="flex-1 border border-border rounded-xl px-3 py-2 text-sm bg-background text-text outline-none focus:border-accent"
+                                    />
+                                    {repeatDates.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setRepeatDates(prev => prev.filter((_, idx) => idx !== i))}
+                                            aria-label="Remove date"
+                                            className="text-muted hover:text-accent px-1"
+                                        >
+                                            ×
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setRepeatDates(prev => [...prev, ''])}
+                            className="text-xs font-semibold text-accent hover:underline mb-4"
+                        >
+                            + Add another date
+                        </button>
+                        {repeatError && <p className="text-accent text-xs mb-3">{repeatError}</p>}
+                        {repeating && repeatDone > 0 && (
+                            <p className="text-xs text-muted mb-3">Created {repeatDone} of {repeatDates.filter(d => d.trim()).length}…</p>
+                        )}
+                        <div className="flex gap-3">
+                            <Button variant="primary" size="md" onClick={handleRepeat} disabled={repeating}>
+                                {repeating ? 'Creating…' : 'Create Drafts'}
+                            </Button>
+                            <Button variant="secondary" size="md" onClick={() => setShowRepeatModal(false)} disabled={repeating}>Cancel</Button>
+                        </div>
                     </div>
                 </div>
             )}

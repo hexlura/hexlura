@@ -9,10 +9,16 @@ function toSlug(title: string) {
         .replace(/^-|-$/g, '')
 }
 
-export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    // Optional overrides, used by the "Repeat on more dates" flow to clone the same
+    // event onto a different date/time instead of the usual "(Copy)" duplicate.
+    const body = await req.json().catch(() => null)
+    const startAtOverride = typeof body?.startAt === 'string' ? body.startAt : null
+    const endAtOverride = typeof body?.endAt === 'string' ? body.endAt : null
 
     const { data: organiser } = await supabase
         .from('organiser_profiles').select('id').eq('user_id', user.id).single()
@@ -27,7 +33,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
 
     if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-    const newTitle = `${source.title} (Copy)`
+    const newTitle = startAtOverride ? source.title : `${source.title} (Copy)`
     // Built from the new title (e.g. "chathan-copy"), not the source's slug + a timestamp -
     // the organiser can still edit it, or the title, before publishing (slug won't follow a
     // later title edit automatically, same as a brand new event).
@@ -42,8 +48,8 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         venue_name: source.venue_name,
         venue_address: source.venue_address,
         venue_postcode: source.venue_postcode,
-        start_at: source.start_at,
-        end_at: source.end_at,
+        start_at: startAtOverride || source.start_at,
+        end_at: endAtOverride || source.end_at,
         banner_url: source.banner_url,
         status: 'draft',
         min_age: source.min_age,
@@ -82,6 +88,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
                 price_pence: tt.price_pence,
                 quantity_total: tt.quantity_total,
                 quantity_sold: 0,
+                min_per_order: tt.min_per_order,
                 max_per_order: tt.max_per_order,
                 sort_order: tt.sort_order,
                 is_visible: tt.is_visible,
