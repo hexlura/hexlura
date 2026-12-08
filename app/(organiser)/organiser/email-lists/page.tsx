@@ -31,6 +31,11 @@ export default function EmailListsPage() {
     const [description, setDescription] = useState('')
     const [creating, setCreating] = useState(false)
     const [error, setError] = useState('')
+    const [renamingId, setRenamingId] = useState<string | null>(null)
+    const [renameValue, setRenameValue] = useState('')
+    const [renameBusy, setRenameBusy] = useState(false)
+    const [deletingId, setDeletingId] = useState<string | null>(null)
+    const [deleteBusy, setDeleteBusy] = useState(false)
 
     const fetchLists = useCallback(async () => {
         setLoading(true)
@@ -86,6 +91,38 @@ export default function EmailListsPage() {
         setCreating(false)
     }
 
+    function openRename(list: EmailList) {
+        setRenamingId(list.id)
+        setRenameValue(list.name)
+    }
+
+    async function handleRename(e: React.FormEvent) {
+        e.preventDefault()
+        if (!renamingId) return
+        setRenameBusy(true)
+        const res = await fetch(`/api/organiser/email-lists/${renamingId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: renameValue }),
+        })
+        if (res.ok) {
+            setRenamingId(null)
+            fetchLists()
+        }
+        setRenameBusy(false)
+    }
+
+    async function handleDelete() {
+        if (!deletingId) return
+        setDeleteBusy(true)
+        const res = await fetch(`/api/organiser/email-lists/${deletingId}`, { method: 'DELETE' })
+        if (res.ok) {
+            setLists(prev => prev.filter(l => l.id !== deletingId))
+        }
+        setDeletingId(null)
+        setDeleteBusy(false)
+    }
+
     const modalInput = 'w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-warm-red/25'
 
     return (
@@ -116,18 +153,37 @@ export default function EmailListsPage() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     {lists.map((list, i) => (
-                        <Link
+                        <div
                             key={list.id}
-                            href={`/organiser/email-lists/${list.id}`}
-                            className="block bg-card rounded-2xl shadow-card p-6 hover:shadow-hover transition-shadow"
+                            className="relative block bg-card rounded-2xl shadow-card p-6 hover:shadow-hover transition-shadow"
                         >
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${CHIPS[i % CHIPS.length]}`}>
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
+                            <div className="absolute top-4 right-4 flex gap-1">
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); openRename(list) }}
+                                    title="Rename list"
+                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted hover:bg-background hover:text-text transition-colors"
+                                >
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); setDeletingId(list.id) }}
+                                    title="Delete list"
+                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted hover:bg-background hover:text-accent transition-colors"
+                                >
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18" /><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6" /></svg>
+                                </button>
                             </div>
-                            <p className="font-medium truncate">{list.name}</p>
-                            <p className="text-xs text-muted mt-1">{list.entry_count.toLocaleString()} subscriber{list.entry_count === 1 ? '' : 's'}</p>
-                            <p className="text-xs text-muted mt-3">Created {fmtDate(list.created_at)}</p>
-                        </Link>
+                            <Link href={`/organiser/email-lists/${list.id}`} className="block">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${CHIPS[i % CHIPS.length]}`}>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
+                                </div>
+                                <p className="font-medium truncate pr-14">{list.name}</p>
+                                <p className="text-xs text-muted mt-1">{list.entry_count.toLocaleString()} subscriber{list.entry_count === 1 ? '' : 's'}</p>
+                                <p className="text-xs text-muted mt-3">Created {fmtDate(list.created_at)}</p>
+                            </Link>
+                        </div>
                     ))}
                 </div>
             )}
@@ -195,6 +251,69 @@ export default function EmailListsPage() {
                             </button>
                         </div>
                     </form>
+                </div>
+            )}
+
+            {/* Rename modal */}
+            {renamingId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div onClick={() => setRenamingId(null)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+                    <form onSubmit={handleRename} className="relative bg-card rounded-2xl shadow-hover w-full max-w-sm p-6">
+                        <h2 className="font-heading text-xl tracking-wide mb-4">RENAME LIST</h2>
+                        <input
+                            type="text"
+                            value={renameValue}
+                            onChange={e => setRenameValue(e.target.value)}
+                            maxLength={100}
+                            required
+                            autoFocus
+                            className={modalInput}
+                        />
+                        <div className="flex items-center justify-end gap-3 mt-5">
+                            <button
+                                type="button"
+                                onClick={() => setRenamingId(null)}
+                                className="bg-background border border-border px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-border transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={renameBusy}
+                                className="bg-accent text-white px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60"
+                            >
+                                {renameBusy ? 'Saving…' : 'Save'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* Delete confirm */}
+            {deletingId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div onClick={() => setDeletingId(null)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+                    <div className="relative bg-card rounded-2xl shadow-hover w-full max-w-sm p-6">
+                        <h2 className="font-heading text-xl tracking-wide mb-2">DELETE LIST?</h2>
+                        <p className="text-muted text-sm mb-5">This permanently deletes the list and all its subscribers. This can&apos;t be undone.</p>
+                        <div className="flex items-center justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setDeletingId(null)}
+                                className="bg-background border border-border px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-border transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleDelete}
+                                disabled={deleteBusy}
+                                className="bg-accent text-white px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60"
+                            >
+                                {deleteBusy ? 'Deleting…' : 'Delete'}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

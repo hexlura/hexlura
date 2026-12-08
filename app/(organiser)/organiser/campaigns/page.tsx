@@ -52,6 +52,8 @@ export default function CampaignsPage() {
     const [sending, setSending] = useState(false)
     const [sendError, setSendError] = useState('')
     const [sendResult, setSendResult] = useState<{ sent: number; failed: number } | null>(null)
+    const [testSending, setTestSending] = useState(false)
+    const [testMsg, setTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
     const loadAll = useCallback(async () => {
         setLoading(true)
@@ -90,6 +92,7 @@ export default function CampaignsPage() {
         setDraft(null)
         setConsentConfirmed(false)
         setSendResult(null)
+        setTestMsg(null)
         setShowModal(true)
     }
 
@@ -132,6 +135,18 @@ export default function CampaignsPage() {
         if (sending) return
         if (draft) await discardDraft(false)
         setShowModal(false)
+    }
+
+    async function handleTestSend() {
+        if (!draft) return
+        setTestSending(true)
+        setTestMsg(null)
+        const res = await fetch(`/api/organiser/campaigns/${draft.id}/test-send`, { method: 'POST' })
+        const json = await res.json().catch(() => ({}))
+        setTestMsg(res.ok
+            ? { type: 'success', text: 'Test email sent to your account address.' }
+            : { type: 'error', text: json.error || 'Failed to send test.' })
+        setTestSending(false)
     }
 
     async function handleConfirmSend() {
@@ -330,6 +345,19 @@ export default function CampaignsPage() {
                                         This will send to <strong>{draft.recipient_count.toLocaleString()}</strong> contact{draft.recipient_count === 1 ? '' : 's'}
                                         {selectedList ? ` in "${selectedList.name}"` : ''}.
                                     </p>
+                                    <div>
+                                        <button
+                                            type="button"
+                                            onClick={handleTestSend}
+                                            disabled={testSending}
+                                            className="text-xs font-semibold text-accent hover:underline disabled:opacity-60"
+                                        >
+                                            {testSending ? 'Sending test…' : 'Send test to myself'}
+                                        </button>
+                                        {testMsg && (
+                                            <p className={`text-xs mt-1.5 ${testMsg.type === 'success' ? 'text-warm-green' : 'text-warm-red'}`}>{testMsg.text}</p>
+                                        )}
+                                    </div>
                                     <label className="flex items-start gap-2 text-sm">
                                         <input
                                             type="checkbox"

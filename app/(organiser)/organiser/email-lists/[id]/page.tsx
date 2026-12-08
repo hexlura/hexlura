@@ -45,6 +45,8 @@ export default function EmailListDetailPage() {
 
     const [csvLoading, setCsvLoading] = useState(false)
     const [csvMsg, setCsvMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+    const [importLoading, setImportLoading] = useState<'attendees' | 'followers' | null>(null)
+    const [importMsg, setImportMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
     const [removeError, setRemoveError] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -118,6 +120,26 @@ export default function EmailListDetailPage() {
         if (fileInputRef.current) fileInputRef.current.value = ''
     }
 
+    async function handleImport(source: 'attendees' | 'followers') {
+        setImportMsg(null)
+        setImportLoading(source)
+        const res = await fetch(`/api/organiser/email-lists/${listId}/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source }),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+            setImportMsg({ type: 'error', text: json.error || `Failed to import ${source}.` })
+        } else {
+            const parts = [`${json.added} added`]
+            if (json.duplicates) parts.push(`${json.duplicates} already in list`)
+            setImportMsg({ type: 'success', text: `Imported from ${source}: ${parts.join(', ')}.` })
+            fetchList()
+        }
+        setImportLoading(null)
+    }
+
     async function handleRemoveEntry(entryId: string) {
         setRemoveError(null)
         const res = await fetch(`/api/organiser/email-lists/${listId}/entries/${entryId}`, { method: 'DELETE' })
@@ -181,6 +203,22 @@ export default function EmailListDetailPage() {
                     </button>
                     <button
                         type="button"
+                        onClick={() => handleImport('attendees')}
+                        disabled={importLoading !== null}
+                        className="bg-card border border-border px-4 py-2.5 rounded-xl text-sm font-medium shadow-soft disabled:opacity-60"
+                    >
+                        {importLoading === 'attendees' ? 'Importing…' : 'Import Attendees'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleImport('followers')}
+                        disabled={importLoading !== null}
+                        className="bg-card border border-border px-4 py-2.5 rounded-xl text-sm font-medium shadow-soft disabled:opacity-60"
+                    >
+                        {importLoading === 'followers' ? 'Importing…' : 'Import Followers'}
+                    </button>
+                    <button
+                        type="button"
                         onClick={focusAdd}
                         className="bg-text text-white px-4 py-2.5 rounded-xl text-sm font-semibold"
                     >
@@ -189,6 +227,9 @@ export default function EmailListDetailPage() {
                 </div>
             </div>
 
+            {importMsg && (
+                <p className={`text-sm mb-4 ${importMsg.type === 'success' ? 'text-warm-green' : 'text-warm-red'}`}>{importMsg.text}</p>
+            )}
             {csvMsg && (
                 <p className={`text-sm mb-4 ${csvMsg.type === 'success' ? 'text-warm-green' : 'text-warm-red'}`}>{csvMsg.text}</p>
             )}

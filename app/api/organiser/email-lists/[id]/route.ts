@@ -37,6 +37,35 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     return NextResponse.json({ list, entries: entries || [] })
 }
 
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const organiser = await getOrganiserProfile(user.id)
+    if (!organiser) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+    const list = await getOwnedList(organiser.id, params.id)
+    if (!list) return NextResponse.json({ error: 'List not found.' }, { status: 404 })
+
+    const body = await req.json().catch(() => null)
+    const name = typeof body?.name === 'string' ? body.name.trim() : ''
+    if (!name || name.length > 100) {
+        return NextResponse.json({ error: 'Please provide a valid list name.' }, { status: 400 })
+    }
+
+    const adminClient = createAdminClient()
+    const { error } = await adminClient
+        .from('organiser_email_lists')
+        .update({ name })
+        .eq('id', list.id)
+        .eq('organiser_id', organiser.id)
+
+    if (error) return NextResponse.json({ error: 'Failed to rename list.' }, { status: 500 })
+
+    return NextResponse.json({ success: true, name })
+}
+
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
