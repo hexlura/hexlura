@@ -62,9 +62,8 @@ export default async function HomePage() {
         supabase
             .from('events')
             .select('*, ticket_types(*)')
-            .eq('status', 'published')
+            .in('status', ['published', 'ended'])
             .eq('is_unlisted', false)
-            .or(`end_at.gte.${now},end_at.is.null`)
             .order('start_at', { ascending: true }),
         supabase
             .from('cities')
