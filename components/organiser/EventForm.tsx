@@ -655,7 +655,18 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             const res = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc)}`)
             const json = await res.json()
             if (json.status === 200 && json.result) {
-                const town = json.result.admin_district || json.result.parish || ''
+                // Greater London postcodes have no single matching admin_district (32 boroughs +
+                // City of London) — postcodes.io's broader "region" is "London" for all of them.
+                // Everywhere else, admin_district is the city/town; normalise the few that don't
+                // match their common name exactly.
+                const DISTRICT_ALIASES: Record<string, string> = {
+                    'City of Edinburgh': 'Edinburgh',
+                    'Bristol, City of': 'Bristol',
+                }
+                const district = json.result.admin_district || json.result.parish || ''
+                const town = json.result.region === 'London'
+                    ? 'London'
+                    : (DISTRICT_ALIASES[district] || district)
                 if (town) setVenueCity(town)
                 if (!venueAddress.trim()) setVenueAddress('')
                 if (json.result.latitude) setVenueLat(json.result.latitude)
