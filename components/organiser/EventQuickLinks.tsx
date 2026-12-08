@@ -37,12 +37,25 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
     }
 
     async function handleDelete() {
+        setDeleting(true)
+        setDeleteError('')
+
+        // Draft with no bookings: delete immediately, no review needed.
+        if (status === 'draft') {
+            const res = await fetch(`/api/organiser/events/${eventId}`, { method: 'DELETE' })
+            if (res.ok) {
+                window.location.href = '/organiser/events'
+                return
+            }
+            // 409 here means it has bookings after all (or isn't a draft any more) -
+            // fall through to the reviewed request-deletion flow below.
+        }
+
         if (!deleteReason.trim()) {
+            setDeleting(false)
             setDeleteError('Please tell us why you want to delete this event.')
             return
         }
-        setDeleting(true)
-        setDeleteError('')
         const res = await fetch(`/api/organiser/events/${eventId}/request-deletion`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -113,6 +126,21 @@ export function EventQuickLinks({ eventId, status }: EventQuickLinksProps) {
                                     The event has been unpublished and your deletion request is with our team for review.
                                     You&apos;ll be notified once it&apos;s decided.
                                 </p>
+                            </>
+                        ) : status === 'draft' ? (
+                            <>
+                                <h3 className="font-heading text-xl text-text mb-3">Delete This Draft?</h3>
+                                <p className="text-sm text-muted mb-4">
+                                    This draft has no bookings, so it can be deleted straight away - no admin
+                                    review needed. This cannot be undone.
+                                </p>
+                                {deleteError && <p className="text-accent text-xs mb-3">{deleteError}</p>}
+                                <div className="flex gap-3">
+                                    <Button variant="danger" size="md" onClick={handleDelete} disabled={deleting}>
+                                        {deleting ? 'Deleting...' : 'Yes, Delete Draft'}
+                                    </Button>
+                                    <Button variant="secondary" size="md" onClick={() => setShowDeleteModal(false)} disabled={deleting}>Cancel</Button>
+                                </div>
                             </>
                         ) : (
                             <>

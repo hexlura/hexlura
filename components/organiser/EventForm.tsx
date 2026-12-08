@@ -250,6 +250,8 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
 
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
+    const [dirty, setDirty] = useState(false)
+    const dirtyMountedRef = useRef(false)
     const [saveError, setSaveError] = useState('')
     const [errors, setErrors] = useState<string[]>([])
     const [publishing, setPublishing] = useState(false)
@@ -313,13 +315,22 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
 
     const bannerUnsaved = JSON.stringify(bannerImages) !== savedBannersRef.current
 
-    // Don't let an organiser close the tab with a freshly uploaded image that was never saved.
+    // Mark the form dirty on any edit after the initial load. Ticket-type edits are tracked
+    // separately (via setDirty calls in addTicketFromPreset/updateTicket/removeTicket/reorder)
+    // since `tickets` itself also changes on the async initial fetch, which isn't an edit.
     useEffect(() => {
-        if (!bannerUnsaved) return
+        if (!dirtyMountedRef.current) { dirtyMountedRef.current = true; return }
+        setDirty(true)
+    }, [title, category, tags, description, youtubeUrl, startAt, endAt, checkinStartAt, checkinEndAt,
+        venueName, venueAddress, venueCity, venuePostcode, minAge, refundPolicy, ticketAvailability])
+
+    // Don't let an organiser close the tab or refresh with changes that were never saved.
+    useEffect(() => {
+        if (!bannerUnsaved && !dirty) return
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
         window.addEventListener('beforeunload', warn)
         return () => window.removeEventListener('beforeunload', warn)
-    }, [bannerUnsaved])
+    }, [bannerUnsaved, dirty])
 
     // Validation messages sit at the bottom of a long form; bring them into view when they appear.
     useEffect(() => {
@@ -462,6 +473,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         }
 
         savedBannersRef.current = JSON.stringify(bannerImages)
+        setDirty(false)
         // The event page (cached 2 min) and homepage (5 min) would otherwise keep showing the old banner/details.
         if (!isDraft) refreshPublicPages(created.id)
         setSaved(true)
@@ -607,6 +619,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     }
 
     function addTicketFromPreset(name: string, description: string, is_group?: boolean) {
+        setDirty(true)
         setTickets(prev => [...prev, {
             ...defaultTicket,
             name,
@@ -621,6 +634,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     }
 
     function updateTicket(i: number, updates: Partial<TicketTypeRow>) {
+        setDirty(true)
         setTickets(prev => prev.map((t, idx) => idx === i ? { ...t, ...updates } : t))
     }
 
@@ -647,10 +661,12 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             if (error) { setSaveError(friendlyDbError(error, 'Removing the ticket')); return }
             if (!deleted || deleted.length === 0) { setSaveError(PERMISSION_MSG); return }
         }
+        setDirty(true)
         setTickets(prev => prev.filter((_, idx) => idx !== i))
     }
 
     function moveTicket(i: number, dir: -1 | 1) {
+        setDirty(true)
         setTickets(prev => {
             const arr = [...prev]
             const j = i + dir
