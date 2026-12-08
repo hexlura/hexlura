@@ -226,24 +226,28 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
     const iconClass = 'text-muted mt-0.5 shrink-0'
 
     return (
-        <div>
+        <div className="flex flex-col lg:block">
 
-            {/* Organiser badge — full width, above grid */}
+            {/* Organiser badge — full width, above the grid on desktop. On mobile it's tall
+                (cover photo + bio + actions) and was burying the ticket price below the fold,
+                so it moves after the title/tickets content there instead (order-2 vs order-1). */}
             {organiser && (
-                <OrganiserBadge
-                    organiser={organiser}
-                    organiserEventCount={organiserEventCount}
-                    followCount={followCount}
-                    userFollowing={userFollowing}
-                    userLiked={userLiked}
-                    likeCount={likeCount ?? 0}
-                    eventId={event.id}
-                    isLoggedIn={!!user}
-                    promoteState={promoteState}
-                />
+                <div className="order-2 lg:order-none lg:contents">
+                    <OrganiserBadge
+                        organiser={organiser}
+                        organiserEventCount={organiserEventCount}
+                        followCount={followCount}
+                        userFollowing={userFollowing}
+                        userLiked={userLiked}
+                        likeCount={likeCount ?? 0}
+                        eventId={event.id}
+                        isLoggedIn={!!user}
+                        promoteState={promoteState}
+                    />
+                </div>
             )}
 
-            <div className="max-w-7xl mx-auto px-6 lg:px-10 pb-10">
+            <div className="order-1 lg:order-none max-w-7xl mx-auto px-6 lg:px-10 pb-10">
                 {/* Promoter referral capture: reads ?ref=, sets cookie, logs click. Renders nothing. */}
                 <PromoterRefCapture eventId={event.id} />
                 <MetaPixelViewContent
