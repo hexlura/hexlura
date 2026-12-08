@@ -32,23 +32,28 @@ async function getPageSeo(pagePath: string): Promise<SeoMetadata | null> {
     return (data as SeoMetadata | null) ?? null
 }
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.hexlura.com'
+
 function buildMetadata(
     seo: SeoMetadata | null,
     defaults: SeoGlobalDefaults,
     fallbackTitle: string,
     fallbackDescription: string,
     fallbackOgImage?: string,
+    canonicalPath?: string,
 ): Metadata {
     const title = seo?.title || fallbackTitle
     const description = seo?.description || fallbackDescription || defaults.default_description
     const ogImage = seo?.og_image_url || fallbackOgImage || defaults.default_og_image || undefined
+    // Admin override wins; otherwise default to this page's own URL so every page carries one.
+    const canonical = seo?.canonical_url || (canonicalPath ? `${SITE_URL}${canonicalPath}` : undefined)
 
     return {
         title,
         description,
         keywords: seo?.keywords || undefined,
         robots: seo?.robots || 'index, follow',
-        alternates: seo?.canonical_url ? { canonical: seo.canonical_url } : undefined,
+        alternates: canonical ? { canonical } : undefined,
         openGraph: {
             title: seo?.og_title || title,
             description: seo?.og_description || description,
@@ -85,7 +90,7 @@ export async function getStaticPageMetadata(pagePath: string): Promise<Metadata>
     ])
 
     const fallbackTitle = `${formatPathAsTitle(pagePath)} | ${defaults.site_name}`
-    return buildMetadata(pageSeo, defaults, fallbackTitle, defaults.default_description)
+    return buildMetadata(pageSeo, defaults, fallbackTitle, defaults.default_description, undefined, pagePath)
 }
 
 /**
@@ -104,7 +109,7 @@ export async function getDynamicPageMetadata(
     ])
 
     const seo = exactSeo || templateSeo
-    return buildMetadata(seo, defaults, contentMeta.title, contentMeta.description, contentMeta.ogImage)
+    return buildMetadata(seo, defaults, contentMeta.title, contentMeta.description, contentMeta.ogImage, resolvedPath)
 }
 
 /**
