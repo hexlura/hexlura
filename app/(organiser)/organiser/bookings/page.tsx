@@ -52,7 +52,7 @@ export default async function OrganiserBookingsPage({ searchParams }: PageProps)
     let bookingsQuery = eventIds.length
         ? serviceClient
             .from('bookings')
-            .select('id, booking_ref, status, is_complimentary, ticket_subtotal_pence, created_at, confirmed_at, event:events(id, title), booking_items(quantity, attendee_name)')
+            .select('id, booking_ref, status, is_complimentary, ticket_subtotal_pence, discount_pence, created_at, confirmed_at, event:events(id, title), booking_items(quantity, attendee_name)')
             .order('created_at', { ascending: false })
             .limit(100)
         : null
@@ -67,7 +67,7 @@ export default async function OrganiserBookingsPage({ searchParams }: PageProps)
 
     const rows = (bookings || []) as unknown as {
         id: string; booking_ref: string; status: string; is_complimentary: boolean | null;
-        ticket_subtotal_pence: number | null;
+        ticket_subtotal_pence: number | null; discount_pence: number | null;
         created_at: string; confirmed_at: string | null;
         event: { id: string; title: string } | null;
         booking_items: { quantity: number; attendee_name: string | null }[]
@@ -103,10 +103,14 @@ export default async function OrganiserBookingsPage({ searchParams }: PageProps)
     const buyerOf = (b: (typeof rows)[number]) => b.booking_items.find(i => i.attendee_name)?.attendee_name || 'Guest'
     const qtyOf = (b: (typeof rows)[number]) => b.booking_items.reduce((sum, i) => sum + i.quantity, 0) || '—'
 
+    // Face value minus any promo discount — the organiser's own ticket revenue for this
+    // booking, never the fee or the buyer's gross total (see CLAUDE.md fee visibility rule).
+    // A 100%-off booking was previously shown as its full face value here while the detail
+    // page correctly showed £0 earnings for the same booking (DEV-29).
     const amountCell = (b: (typeof rows)[number]) =>
         b.is_complimentary
             ? <span className="text-xs font-semibold text-warm-green bg-warm-green/10 px-2.5 py-1 rounded-full">Complimentary</span>
-            : formatPence(b.ticket_subtotal_pence || 0)
+            : formatPence(Math.max(0, (b.ticket_subtotal_pence || 0) - (b.discount_pence || 0)))
 
     return (
         <div className="max-w-7xl">
