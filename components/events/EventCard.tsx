@@ -50,10 +50,10 @@ export default function EventCard({ event, compact = false, priority = false, st
 
     // Price line. Prices are all-in: ticket price plus the buyer's booking fee.
     let price: { text: string; tone: 'normal' | 'free' | 'red' | 'muted' } = { text: ' ', tone: 'normal' };
-    if (visibleTypes.length === 0) {
-        price = { text: 'Tickets TBA', tone: 'muted' };
-    } else if (isEventEnded) {
+    if (isEventEnded) {
         price = { text: 'Event ended', tone: 'muted' };
+    } else if (visibleTypes.length === 0) {
+        price = { text: 'Tickets TBA', tone: 'muted' };
     } else if (visibleSoldOut) {
         price = { text: 'Sold out', tone: 'red' };
     } else if (isFree) {
