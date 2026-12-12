@@ -4,7 +4,7 @@ import { useCheckout } from '@/lib/checkout-context'
 import { formatPence } from '@/lib/fees'
 
 export default function OrderSummary() {
-    const { state, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence } = useCheckout()
+    const { state, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived } = useCheckout()
 
     return (
         <div className="bg-card rounded-2xl border border-border shadow-soft p-5 lg:sticky lg:top-24">
@@ -50,6 +50,9 @@ export default function OrderSummary() {
             {/* One combined figure; buyers don't need the booking/processing split */}
             {bookingFeePence + processingFeePence > 0 && (
                 <p className="text-xs text-muted text-right mt-1">incl. {formatPence(bookingFeePence + processingFeePence)} fee</p>
+            )}
+            {feesWaived && (
+                <p className="text-xs text-muted text-right mt-1">No booking fee on a free order</p>
             )}
             <p className="text-xs text-muted mt-3">Fees are non-refundable</p>
         </div>

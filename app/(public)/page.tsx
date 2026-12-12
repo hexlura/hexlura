@@ -18,6 +18,7 @@ import { getPageControls, isSectionVisible } from '@/lib/page-controls/get-page-
 import { PAGE_KEYS, HOME_SECTION_KEYS } from '@/lib/page-controls/constants';
 import { getListingFees, buyerTicketPrice } from '@/lib/fees';
 import { FeeProvider } from '@/lib/fee-context';
+import { searchMatchesAnyEvent } from '@/lib/season-match';
 // import { RevenueCalculator } from '@/components/organiser/RevenueCalculator'
 
 
@@ -105,7 +106,16 @@ export default async function HomePage() {
 
     const upcomingEventsVisible = isSectionVisible(pageControls, HOME_SECTION_KEYS.UPCOMING_EVENTS);
 
-    const events = [...(upcomingRaw || []), ...(endedRaw || [])] as Event[];
+    // The homepage grid shows upcoming events first, then ended ones (marked "Event ended"), as agreed
+    // with the business while the site has few events. Do not split them (DEV-13 was declined).
+    const upcomingEvents = (upcomingRaw || []) as Event[];
+    const events = [...upcomingEvents, ...((endedRaw || []) as Event[])];
+
+    // DEV-12: only show seasonal chips and tiles whose /events search finds at least one event.
+    // upcomingRaw is the same set /events searches (published, listed, not yet ended).
+    const seasonChips = season ? season.chips.filter(c => searchMatchesAnyEvent(c.q, upcomingEvents)) : [];
+    const seasonTiles = season ? season.collection.tiles.filter(t => searchMatchesAnyEvent(t.q, upcomingEvents)) : [];
+    const seasonCtaHasEvents = season ? searchMatchesAnyEvent(season.collection.q, upcomingEvents) : false;
     const cities = (citiesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const categories = (categoriesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     // DEV-15 / NEW-2: this strip is about how buyers pay, so it only shows logos of payment
@@ -152,7 +162,7 @@ export default async function HomePage() {
     return (
         <FeeProvider fees={listingFees}>
         <div>
-            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} />}
+            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} showBarLink={searchMatchesAnyEvent(SEASONS[homeTheme.season].bar.q, upcomingEvents)} />}
             {/* ── HERO ── */}
             <section
                 className="relative overflow-hidden pt-32 pb-20 lg:pt-40 lg:pb-28"
@@ -225,9 +235,9 @@ export default async function HomePage() {
                     </form>
 
                     {/* Category quick chips */}
-                    {season ? (
+                    {season ? seasonChips.length > 0 && (
                         <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
-                            {season.chips.map(c => (
+                            {seasonChips.map(c => (
                                 <Link
                                     key={c.label}
                                     href={`/events?q=${encodeURIComponent(c.q)}`}
@@ -305,7 +315,7 @@ export default async function HomePage() {
             )}
 
             {/* ── SEASONAL COLLECTION (only while a theme is active) ── */}
-            {season && (
+            {season && (seasonCtaHasEvents || seasonTiles.length > 0) && (
                 <section className="max-w-7xl mx-auto px-6 lg:px-10 mt-14">
                     <div className="season-collection-panel relative overflow-hidden rounded-3xl p-8 lg:p-10 text-white">
                         <div aria-hidden className="absolute inset-0 pointer-events-none">
@@ -318,22 +328,22 @@ export default async function HomePage() {
                                 <h2 className="font-heading text-4xl lg:text-5xl leading-none">{season.collection.title}</h2>
                                 <p className="text-white/70 mt-3 max-w-xl text-sm">{season.collection.sub}</p>
                             </div>
-                            <Link
+                            {seasonCtaHasEvents && <Link
                                 href={`/events?q=${encodeURIComponent(season.collection.q)}`}
                                 className="shrink-0 self-start lg:self-end px-6 py-3 rounded-full bg-white text-text font-semibold text-sm hover:brightness-95 transition"
                             >
                                 {season.collection.cta}
-                            </Link>
+                            </Link>}
                         </div>
-                        <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            {season.collection.tiles.map(t => (
+                        {seasonTiles.length > 0 && <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            {seasonTiles.map(t => (
                                 <Link key={t.label} href={`/events?q=${encodeURIComponent(t.q)}`} className="season-tile">
                                     <span className="block text-4xl mb-2.5">{t.emoji}</span>
                                     <span className="font-semibold block">{t.label}</span>
                                     <span className="text-xs text-white/65">{t.sub}</span>
                                 </Link>
                             ))}
-                        </div>
+                        </div>}
                     </div>
                 </section>
             )}

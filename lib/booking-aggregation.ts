@@ -81,3 +81,40 @@ export function aggregateBookingItems(items: RawBookingItem[]): AggregatedTicket
         }
     })
 }
+
+/**
+ * DEV-38: some older bookings (roughly late Aug to early Dec 2026) stored each ticket's price with
+ * the promo discount already taken off, while bookings.ticket_subtotal_pence holds the full face
+ * value and bookings.discount_pence the discount. Showing those rows and then subtracting the
+ * discount again makes the lines not add up to the total. This only changes what is displayed;
+ * the stored rows and every amount charged stay as they are.
+ *
+ * - Rows already add up to the face value: returned unchanged.
+ * - Rows add up to face value minus the discount (the older way):
+ *   - one ticket line whose face value divides evenly by its quantity: the line is shown at face value,
+ *     so the discount line below can be subtracted as usual;
+ *   - otherwise: rows are left as stored and `discountIncludedInRows` is true, so the page shows
+ *     the discount as already taken off rather than subtracting it a second time.
+ * - Anything else: returned unchanged.
+ */
+export function reconcileDiscountedRows(
+    rows: AggregatedTicketRow[],
+    ticketSubtotalPence: number | null | undefined,
+    discountPence: number | null | undefined,
+): { rows: AggregatedTicketRow[]; discountIncludedInRows: boolean } {
+    const subtotal = ticketSubtotalPence ?? null
+    const discount = discountPence ?? 0
+    if (subtotal === null || discount <= 0 || rows.length === 0) return { rows, discountIncludedInRows: false }
+
+    const rowsSum = rows.reduce((sum, r) => sum + r.subtotal_pence, 0)
+    if (rowsSum === subtotal || rowsSum !== subtotal - discount) return { rows, discountIncludedInRows: false }
+
+    if (rows.length === 1 && rows[0].quantity > 0 && subtotal % rows[0].quantity === 0) {
+        const unit = subtotal / rows[0].quantity
+        return {
+            rows: [{ ...rows[0], unit_price_pence: unit, subtotal_pence: subtotal }],
+            discountIncludedInRows: false,
+        }
+    }
+    return { rows, discountIncludedInRows: true }
+}

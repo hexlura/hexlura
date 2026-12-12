@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPence } from '@/lib/fees'
 import { resolveOrganiserId } from '@/lib/organiser-access'
-import { aggregateBookingItems } from '@/lib/booking-aggregation'
+import { aggregateBookingItems, reconcileDiscountedRows } from '@/lib/booking-aggregation'
 
 interface PageProps {
     params: { ref: string }
@@ -107,7 +107,7 @@ export default async function BookingDetailPage({ params }: PageProps) {
     }[]
 
     // Collapse group-ticket member rows into a single line per ticket type.
-    const displayItems = aggregateBookingItems(items)
+    const aggregatedItems = aggregateBookingItems(items)
 
     // Prefer auth email, fall back to attendee_email on the first raw item
     const displayEmail = buyerEmail || items[0]?.attendee_email || ''
@@ -124,6 +124,13 @@ export default async function BookingDetailPage({ params }: PageProps) {
     const subtotalPence = booking.ticket_subtotal_pence || 0
     const discountPence = booking.discount_pence || 0
     const earningsPence = subtotalPence - discountPence
+
+    // DEV-38: older bookings stored prices with the discount already off; show them so the lines add up
+    const { rows: displayItems, discountIncludedInRows } = reconcileDiscountedRows(
+        aggregatedItems,
+        booking.ticket_subtotal_pence,
+        discountPence,
+    )
 
     const statusLabel = booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
     const labelClass = 'text-xs text-muted uppercase tracking-wider'
@@ -229,8 +236,8 @@ export default async function BookingDetailPage({ params }: PageProps) {
                         <div className="border-t border-border mt-4 pt-4 space-y-2">
                             {discountPence > 0 && (
                                 <div className="flex justify-between text-sm text-muted">
-                                    <span>Promo discount</span>
-                                    <span>−{formatPence(discountPence)}</span>
+                                    <span>Promo discount{discountIncludedInRows && ' (already taken off the prices above)'}</span>
+                                    <span>{discountIncludedInRows ? '' : '−'}{formatPence(discountPence)}</span>
                                 </div>
                             )}
                             <div className="flex justify-between items-baseline text-base">

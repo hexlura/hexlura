@@ -62,6 +62,8 @@ interface CheckoutContextType {
     lineTotalsPence: number[]
     processingFeePence: number
     totalPence: number
+    /** True when a promo code covers the whole ticket subtotal: the order is free and no fees are charged */
+    feesWaived: boolean
 }
 
 const CheckoutContext = createContext<CheckoutContextType | null>(null)
@@ -93,23 +95,29 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
 
     const discountPence = state.promo?.discount_pence || 0
 
-    const bookingFeePence = state.items.reduce(
-        (sum, item) => sum + calculateBookingFeePerTicket(item.price_pence, feeConfig) * item.quantity,
-        0
-    )
+    // DEV-38: mirror the server (create-intent). When the discount covers the whole ticket
+    // subtotal the order is booked free and neither fee is charged, so the summary must not
+    // show fees that the buyer will not pay.
+    const feesWaived = ticketSubtotalPence > 0 && ticketSubtotalPence - discountPence <= 0
 
-    const processingFeePence = ticketSubtotalPence > 0 ? feeConfig.processingFeePence : 0
+    const lineBookingFees = state.items.map((item) =>
+        feesWaived ? 0 : calculateBookingFeePerTicket(item.price_pence, feeConfig) * item.quantity
+    )
+    const bookingFeePence = lineBookingFees.reduce((sum, fee) => sum + fee, 0)
+
+    const processingFeePence = ticketSubtotalPence > 0 && !feesWaived ? feeConfig.processingFeePence : 0
 
     const lineBases = state.items.map((item) => item.price_pence * item.quantity)
     const lineProcessingShares = allocateFee(lineBases, processingFeePence)
     const lineTotalsPence = state.items.map(
         (item, i) =>
             lineBases[i] +
-            calculateBookingFeePerTicket(item.price_pence, feeConfig) * item.quantity +
+            lineBookingFees[i] +
             lineProcessingShares[i]
     )
 
-    const totalPence = ticketSubtotalPence - discountPence + bookingFeePence + processingFeePence
+    // Never below zero: the server caps the discount at the ticket subtotal too
+    const totalPence = Math.max(0, ticketSubtotalPence - discountPence + bookingFeePence + processingFeePence)
 
     return (
         <CheckoutContext.Provider
@@ -129,6 +137,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
                 lineTotalsPence,
                 processingFeePence,
                 totalPence,
+                feesWaived,
             }}
         >
             {children}

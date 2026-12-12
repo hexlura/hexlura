@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { formatVenueAddress } from '@/lib/format-address'
 
 export type FeaturedEvent = {
     id: string
@@ -77,6 +78,8 @@ function BrandSlide() {
 function EventSlide({ event, priority = false }: { event: FeaturedEvent; priority?: boolean }) {
     const priceStr = formatPrice(event.min_price_pence)
     const dateStr = formatSlideDate(event.start_at)
+    // DEV-18: tidy the free-text address; the venue name is already shown on the line above
+    const venueAddress = formatVenueAddress(event.venue_address, null, { venueName: event.venue_name })
     const hasBanner = Boolean(event.banner_url?.startsWith('http'))
 
     return (
@@ -140,12 +143,12 @@ function EventSlide({ event, priority = false }: { event: FeaturedEvent; priorit
                     <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.75)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span>&#128197;</span> {dateStr}{event.venue_name ? ` · ${event.venue_name}` : ''}
                     </p>
-                    {event.venue_address && (
+                    {venueAddress && (
                         <p className="slide-desc" style={{ fontSize: '14px', color: 'rgba(255,255,255,0.6)', marginBottom: '24px' }}>
-                            &#128205; {event.venue_address}
+                            &#128205; {venueAddress}
                         </p>
                     )}
-                    {!event.venue_address && <div style={{ marginBottom: '24px' }} />}
+                    {!venueAddress && <div style={{ marginBottom: '24px' }} />}
                     <p style={{ fontSize: '20px', color: '#FFFFFF', fontWeight: 700, marginBottom: '24px' }}>
                         {priceStr}
                     </p>

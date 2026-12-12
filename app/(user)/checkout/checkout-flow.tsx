@@ -16,7 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function CheckoutFlow() {
     const searchParams = useSearchParams()
     const router = useRouter()
-    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence } = useCheckout()
+    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived } = useCheckout()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     // Shown when the visitor has no session at all — choose to continue as guest
@@ -470,12 +470,15 @@ export default function CheckoutFlow() {
                             <div className="flex justify-between font-semibold text-base border-t border-border pt-3 mt-3">
                                 <span>Total</span>
                                 <span className="font-heading text-xl">
-                                    {formatPence(ticketSubtotalPence - discountPence <= 0 ? 0 : (ticketSubtotalPence > 0 ? totalPence : ticketSubtotalPence))}
+                                    {formatPence(totalPence)}
                                 </span>
                             </div>
                             {/* One combined figure; buyers don't need the booking/processing split */}
                             {ticketSubtotalPence - discountPence > 0 && bookingFeePence + processingFeePence > 0 && (
                                 <p className="text-xs text-muted text-right mt-1">incl. {formatPence(bookingFeePence + processingFeePence)} fee</p>
+                            )}
+                            {feesWaived && (
+                                <p className="text-xs text-muted text-right mt-1">No booking fee on a free order</p>
                             )}
                         </div>
                     </div>
