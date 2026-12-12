@@ -23,7 +23,7 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
 
     const { data: bookingRaw } = await supabase
         .from('bookings')
-        .select('*, event:events(title, start_at, end_at, venue_name, venue_address, banner_url, refund_policy), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size))')
+        .select('*, event:events(title, start_at, end_at, venue_name, venue_address, banner_url, refund_policy, status), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size))')
         .eq('booking_ref', params.ref)
         .eq('user_id', user.id)
         .single()
@@ -75,12 +75,15 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         ? (new Date(event.start_at).getTime() - Date.now()) / (1000 * 60 * 60)
         : 0
     const refundPolicy = event?.refund_policy
+    // DEV-59: paid bookings on a cancelled event stay 'confirmed' until refunded.
+    const eventCancelled = booking.status === 'confirmed' && event?.status === 'cancelled'
 
     const canRefund =
         booking.status === 'confirmed' &&
         event &&
         hoursUntilEvent > 0 &&
-        isRefundWindowOpen(refundPolicy, hoursUntilEvent) &&
+        // A cancelled event can always be refunded, whatever its refund policy (DEV-59).
+        (eventCancelled || isRefundWindowOpen(refundPolicy, hoursUntilEvent)) &&
         !activeRefund
 
     type ExtendedItem = { quantity: number; ticket_type?: { is_group?: boolean; group_size?: number } | null }
@@ -115,8 +118,8 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
                         {eventDate && ` · ${eventDate}, ${eventTime}`}
                     </p>
                 </div>
-                <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase ${statusChip[booking.status] || 'bg-border text-muted'}`}>
-                    {booking.status}
+                <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase ${statusChip[eventCancelled ? 'cancelled' : booking.status] || 'bg-border text-muted'}`}>
+                    {eventCancelled ? 'event cancelled' : booking.status}
                 </span>
             </div>
 

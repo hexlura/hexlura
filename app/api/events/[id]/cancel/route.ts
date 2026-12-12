@@ -55,25 +55,30 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         metadata: { source: 'organiser', eventTitle: event.title, previousStatus: event.status },
     })
 
+    let voidFailed = false
     try {
         const { data: bookings } = await adminClient
             .from('bookings')
-            .select('id, user_id, total_pence')
+            .select('id, user_id, total_pence, stripe_payment_intent_id')
             .eq('event_id', params.id)
             .eq('status', 'confirmed')
 
-        const bookingList = (bookings || []) as { id: string; user_id: string; total_pence: number | null }[]
+        const bookingList = (bookings || []) as { id: string; user_id: string; total_pence: number | null; stripe_payment_intent_id: string | null }[]
         const bookingIds = bookingList.map(b => b.id)
 
-        // Void every booking and its tickets so /bookings stops showing "Confirmed" for
-        // an event that no longer exists. This does NOT issue a Stripe refund — that
-        // stays a separate, admin-reviewed step (refund_requests / admin refund action),
-        // same as it already is today; only the status that was never being updated.
-        if (bookingIds.length) {
-            const { error: bookingsErr } = await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', bookingIds)
-            if (bookingsErr) console.error('[cancel-event] bookings not voided:', bookingsErr)
-            const { error: itemsErr } = await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', bookingIds)
-            if (itemsErr) console.error('[cancel-event] tickets not voided:', itemsErr)
+        // Void only free bookings (nothing was paid, so nothing to refund). Paid bookings
+        // stay 'confirmed' on purpose: the buyer's refund request and the admin refund
+        // (refundAllBookingsForEvent) only act on confirmed bookings, so voiding them here
+        // would strand the buyer's money. The buyer's bookings page shows them under
+        // Cancelled with an "Event cancelled" badge instead (DEV-59).
+        const freeIds = bookingList
+            .filter(b => !b.stripe_payment_intent_id && (b.total_pence ?? 0) <= 0)
+            .map(b => b.id)
+        if (freeIds.length) {
+            const { error: bookingsErr } = await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', freeIds)
+            if (bookingsErr) { console.error('[cancel-event] free bookings not voided:', bookingsErr); voidFailed = true }
+            const { error: itemsErr } = await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', freeIds)
+            if (itemsErr) { console.error('[cancel-event] free tickets not voided:', itemsErr); voidFailed = true }
         }
 
         // DEV-59: these inserts were fired with `void`, and a Supabase query only
@@ -84,7 +89,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
                 user_id: b.user_id,
                 type: 'event_cancelled',
                 title: 'Event cancelled',
-                body: `${event.title} has been cancelled. If you paid for tickets, you will receive a full refund.`,
+                body: `${event.title} has been cancelled. If you paid for tickets, we'll be in touch about your refund.`,
                 link: '/bookings',
             }))
         if (alertRows.length) {
@@ -111,6 +116,12 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         }
     } catch (err) {
         console.error('Failed to send cancellation emails:', err)
+    }
+
+    // The event itself is cancelled and buyers were told, but a failed void must not
+    // be reported as a clean success.
+    if (voidFailed) {
+        return NextResponse.json({ error: 'Event cancelled, but some free bookings could not be marked cancelled. Please contact support.' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

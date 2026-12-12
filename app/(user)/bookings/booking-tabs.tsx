@@ -52,9 +52,15 @@ function BookingCard({ booking }: { booking: Booking }) {
                 </div>
                 <div className="text-right shrink-0">
                     {booking.total_pence ? <p className="font-heading text-lg mb-1">{formatPence(booking.total_pence)}</p> : null}
-                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${STATUS_BADGE[booking.status] || 'bg-border text-muted'}`}>
-                        {booking.status}
-                    </span>
+                    {booking.status === 'confirmed' && event?.status === 'cancelled' ? (
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${STATUS_BADGE.cancelled}`}>
+                            event cancelled
+                        </span>
+                    ) : (
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${STATUS_BADGE[booking.status] || 'bg-border text-muted'}`}>
+                            {booking.status}
+                        </span>
+                    )}
                 </div>
             </div>
         </Link>
