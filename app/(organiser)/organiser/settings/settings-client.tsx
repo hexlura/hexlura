@@ -46,7 +46,7 @@ const inputClass = 'w-full bg-background border border-border rounded-xl px-4 py
 const saveBtn = 'bg-accent text-white px-4 py-2.5 rounded-xl text-xs font-semibold mt-4 disabled:opacity-60'
 const modalInput = 'w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-red/25'
 
-function Toggle({ checked, onChange, label, padded }: { checked: boolean; onChange: (v: boolean) => void; label: string; padded?: boolean }) {
+function Toggle({ checked, onChange, label, padded, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; padded?: boolean; disabled?: boolean }) {
     return (
         <div className={`flex items-center justify-between ${padded ? 'py-3' : 'py-2'}`}>
             <p className="text-sm">{label}</p>
@@ -55,8 +55,9 @@ function Toggle({ checked, onChange, label, padded }: { checked: boolean; onChan
                 role="switch"
                 aria-checked={checked}
                 aria-label={label}
+                disabled={disabled}
                 onClick={() => onChange(!checked)}
-                className={`w-10 h-6 rounded-full relative transition-colors ${checked ? 'bg-accent' : 'bg-border'}`}
+                className={`w-10 h-6 rounded-full relative transition-colors disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-border'}`}
             >
                 <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${checked ? 'right-1' : 'left-1'}`} />
             </button>
@@ -174,16 +175,21 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     // page still works if migration 095 (notification_prefs column) hasn't been applied yet.
     const [alertPrefs, setAlertPrefs] = useState<OrganiserNotificationPrefs>(DEFAULT_ORGANISER_NOTIFICATION_PREFS)
     const [alertPrefsSaved, setAlertPrefsSaved] = useState(false)
+    // Switches stay disabled until the saved prefs are read, so a click can't save the
+    // defaults over the organiser's real choice for the other switch.
+    const [alertPrefsLoaded, setAlertPrefsLoaded] = useState(false)
     useEffect(() => {
         const supabase = createClient()
         supabase.from('organiser_profiles').select('notification_prefs').eq('id', organiser.id).maybeSingle()
             .then(({ data, error }) => {
                 if (error) { console.error('[Settings] notification prefs read failed:', error.message); return }
                 setAlertPrefs(parseOrganiserNotificationPrefs((data as { notification_prefs?: unknown } | null)?.notification_prefs))
+                setAlertPrefsLoaded(true)
             })
     }, [organiser.id])
 
     async function setAlertPref(key: keyof OrganiserNotificationPrefs, value: boolean) {
+        if (!alertPrefsLoaded) return
         const previous = alertPrefs
         const next = { ...alertPrefs, [key]: value }
         setAlertPrefs(next)
@@ -603,8 +609,8 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             <div className={card}>
                 <h2 className={cardTitle}>Notification Preferences</h2>
                 <div className="flex flex-col divide-y divide-border">
-                    <Toggle checked={alertPrefs.new_booking} onChange={v => setAlertPref('new_booking', v)} label="Alert me for each new booking" padded />
-                    <Toggle checked={alertPrefs.stock_alerts} onChange={v => setAlertPref('stock_alerts', v)} label="Alert me when tickets are running low or sold out" padded />
+                    <Toggle checked={alertPrefs.new_booking} onChange={v => setAlertPref('new_booking', v)} label="Alert me for each new booking" padded disabled={!alertPrefsLoaded} />
+                    <Toggle checked={alertPrefs.stock_alerts} onChange={v => setAlertPref('stock_alerts', v)} label="Alert me when tickets are running low or sold out" padded disabled={!alertPrefsLoaded} />
                     <Toggle checked={notifyDailySummary} onChange={setNotifyDailySummary} label="Daily booking summary" padded />
                     <Toggle checked={notifyPayout} onChange={setNotifyPayout} label="Payout notifications" padded />
                 </div>
