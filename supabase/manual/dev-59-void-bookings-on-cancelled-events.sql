@@ -19,13 +19,23 @@ ORDER BY e.start_at, b.booking_ref;
 -- 2) Fix
 BEGIN;
 
-UPDATE public.booking_items bi
-SET status = 'cancelled'
-FROM public.bookings b
-JOIN public.events e ON e.id = b.event_id
-WHERE bi.booking_id = b.id
-  AND e.status = 'cancelled'
-  AND b.status = 'confirmed';
+-- The repo's migrations never add booking_items.status, though the app writes
+-- it. Only touch it if the column exists, so the script can't fail half-way.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'booking_items' AND column_name = 'status'
+  ) THEN
+    UPDATE public.booking_items bi
+    SET status = 'cancelled'
+    FROM public.bookings b
+    JOIN public.events e ON e.id = b.event_id
+    WHERE bi.booking_id = b.id
+      AND e.status = 'cancelled'
+      AND b.status = 'confirmed';
+  END IF;
+END $$;
 
 UPDATE public.bookings b
 SET status = 'cancelled'
