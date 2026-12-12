@@ -25,14 +25,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [{ data: events }, { data: organisers }] = await Promise.all([
         adminClient
             .from('events')
-            .select('slug, created_at')
+            .select('slug, created_at, organiser_id')
             .in('status', ['published', 'ended'])
             .eq('is_unlisted', false),
         adminClient
             .from('organiser_profiles')
-            .select('slug, created_at')
-            .not('slug', 'is', null),
+            .select('id, slug, created_at')
+            .not('slug', 'is', null)
+            .eq('is_approved', true)
+            .eq('is_suspended', false),
     ])
+
+    // NEW-3: only list organiser pages that have at least one public event. Test and empty
+    // accounts (e.g. a pentest organiser whose only event is a draft) were being sent to Google.
+    const organisersWithPublicEvents = new Set((events || []).map(e => e.organiser_id))
 
     const staticEntries: MetadataRoute.Sitemap = STATIC_PAGES.map(({ path, priority }) => ({
         url: `${SITE_URL}${path}`,
@@ -47,7 +53,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.7,
     }))
 
-    const organiserEntries: MetadataRoute.Sitemap = (organisers || []).map(o => ({
+    const organiserEntries: MetadataRoute.Sitemap = (organisers || [])
+        .filter(o => organisersWithPublicEvents.has(o.id))
+        .map(o => ({
         url: `${SITE_URL}/organisers/${o.slug}`,
         lastModified: o.created_at ? new Date(o.created_at) : undefined,
         changeFrequency: 'weekly',

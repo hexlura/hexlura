@@ -142,7 +142,13 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         { data: promoteAssignmentRow },
     ] = await Promise.all([
         organiser?.id
-            ? supabase.from('events').select('*', { count: 'exact', head: true }).eq('organiser_id', organiser.id)
+            // NEW-6: same rule as the organiser's public page - only listed, published or ended
+            // events. RLS lets the organiser themself see their drafts/cancelled/private events,
+            // so the unfiltered count was inflated (e.g. '3 events' vs 0 on the profile).
+            ? supabase.from('events').select('*', { count: 'exact', head: true })
+                .eq('organiser_id', organiser.id)
+                .eq('is_unlisted', false)
+                .in('status', ['published', 'ended'])
             : Promise.resolve({ count: 0, error: null }),
         organiser?.id
             ? supabase.from('follows').select('*', { count: 'exact', head: true }).eq('organiser_id', organiser.id)
