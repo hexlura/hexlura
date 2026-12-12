@@ -142,7 +142,7 @@ export default function CalculatorSection({ ctaHref }: { ctaHref: string }) {
               href={ctaHref}
               className={`${styles.btnPrimary} inline-block bg-hexred text-white font-bold py-4 px-8 rounded-full text-center uppercase tracking-wider text-sm shadow-lg`}
             >
-              Start selling — free
+              Start selling
             </Link>
           </div>
         </>

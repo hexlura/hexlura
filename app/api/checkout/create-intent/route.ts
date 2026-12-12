@@ -14,6 +14,7 @@ import { isGuestCheckoutEnabled, GUEST_CHECKOUT_DISABLED_MESSAGE } from '@/lib/g
 import { parseCartLines, maxPerOrder, minPerOrder } from '@/lib/checkout-items'
 import { findPromoByCode } from '@/lib/promo-lookup'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
+import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -480,14 +481,16 @@ export async function POST(request: NextRequest) {
             })
         }
 
-        // Notify buyer: booking confirmed
-        void adminClient.from('notifications').insert({
+        // Notify buyer: booking confirmed. Awaited (DEV-45): a Supabase query is only sent when
+        // awaited/then'd, so the old `void adminClient.from(...).insert()` never ran.
+        const { error: buyerNotifyErr } = await adminClient.from('notifications').insert({
             user_id: user.id,
             type: 'booking_confirmed',
             title: 'Booking confirmed!',
             body: `Your booking for ${eventInfo?.title ?? 'the event'} is confirmed. Ref: ${booking.booking_ref}`,
             link: `/bookings/${booking.booking_ref}`,
         })
+        if (buyerNotifyErr) console.error('Failed to insert booking_confirmed notification (free booking):', buyerNotifyErr.message)
 
         // Notify organiser: new booking received
         if (eventInfo) {
@@ -502,14 +505,16 @@ export async function POST(request: NextRequest) {
                     .select('user_id')
                     .eq('id', eventFull.organiser_id)
                     .single()
-                if (orgProfile?.user_id) {
-                    void adminClient.from('notifications').insert({
+                const prefs = await getOrganiserNotificationPrefs(adminClient, eventFull.organiser_id)
+                if (orgProfile?.user_id && prefs.new_booking) {
+                    const { error: orgNotifyErr } = await adminClient.from('notifications').insert({
                         user_id: orgProfile.user_id,
                         type: 'new_booking',
                         title: 'New booking received',
                         body: `A new booking was made for ${eventInfo.title}. Ref: ${booking.booking_ref}`,
                         link: `/organiser/events/${event_id}/attendees`,
                     })
+                    if (orgNotifyErr) console.error('Failed to insert new_booking notification (free booking):', orgNotifyErr.message)
                 }
             }
 

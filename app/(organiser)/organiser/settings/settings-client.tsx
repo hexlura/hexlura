@@ -5,7 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { validateImageFile, prepareImage, storagePathFromUrl, friendlyUploadError } from '@/lib/compress-image'
-import { isPlausibleUrl } from '@/lib/validate-url'
+import { isPlausibleUrl, normaliseSocialLink } from '@/lib/validate-url'
+import { DEFAULT_ORGANISER_NOTIFICATION_PREFS, parseOrganiserNotificationPrefs, type OrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 import type { OrganiserProfile } from '@/types'
 
 // The eight platforms shown in the design. Anything else already stored in social_links (e.g. "website") is preserved.
@@ -45,7 +46,7 @@ const inputClass = 'w-full bg-background border border-border rounded-xl px-4 py
 const saveBtn = 'bg-accent text-white px-4 py-2.5 rounded-xl text-xs font-semibold mt-4 disabled:opacity-60'
 const modalInput = 'w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-red/25'
 
-function Toggle({ checked, onChange, label, padded }: { checked: boolean; onChange: (v: boolean) => void; label: string; padded?: boolean }) {
+function Toggle({ checked, onChange, label, padded, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; padded?: boolean; disabled?: boolean }) {
     return (
         <div className={`flex items-center justify-between ${padded ? 'py-3' : 'py-2'}`}>
             <p className="text-sm">{label}</p>
@@ -54,8 +55,9 @@ function Toggle({ checked, onChange, label, padded }: { checked: boolean; onChan
                 role="switch"
                 aria-checked={checked}
                 aria-label={label}
+                disabled={disabled}
                 onClick={() => onChange(!checked)}
-                className={`w-10 h-6 rounded-full relative transition-colors ${checked ? 'bg-accent' : 'bg-border'}`}
+                className={`w-10 h-6 rounded-full relative transition-colors disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-border'}`}
             >
                 <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${checked ? 'right-1' : 'left-1'}`} />
             </button>
@@ -169,6 +171,33 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     const [notifyDailySummary, setNotifyDailySummary] = useState(false)
     const [notifyPayout, setNotifyPayout] = useState(true)
 
+    // DEV-45: in-app alert switches, saved as soon as they're flipped. Read separately so the
+    // page still works if migration 095 (notification_prefs column) hasn't been applied yet.
+    const [alertPrefs, setAlertPrefs] = useState<OrganiserNotificationPrefs>(DEFAULT_ORGANISER_NOTIFICATION_PREFS)
+    const [alertPrefsSaved, setAlertPrefsSaved] = useState(false)
+    // Switches stay disabled until the saved prefs are read, so a click can't save the
+    // defaults over the organiser's real choice for the other switch.
+    const [alertPrefsLoaded, setAlertPrefsLoaded] = useState(false)
+    useEffect(() => {
+        const supabase = createClient()
+        supabase.from('organiser_profiles').select('notification_prefs').eq('id', organiser.id).maybeSingle()
+            .then(({ data, error }) => {
+                if (error) { console.error('[Settings] notification prefs read failed:', error.message); return }
+                setAlertPrefs(parseOrganiserNotificationPrefs((data as { notification_prefs?: unknown } | null)?.notification_prefs))
+                setAlertPrefsLoaded(true)
+            })
+    }, [organiser.id])
+
+    async function setAlertPref(key: keyof OrganiserNotificationPrefs, value: boolean) {
+        if (!alertPrefsLoaded) return
+        const previous = alertPrefs
+        const next = { ...alertPrefs, [key]: value }
+        setAlertPrefs(next)
+        const ok = await updateProfile('alerts', { notification_prefs: next })
+        if (ok) flash(setAlertPrefsSaved)
+        else setAlertPrefs(previous)
+    }
+
     // ── Payout method (bank transfer is the legacy route; Connect is the standard one) ──
     const [bankAccountName, setBankAccountName] = useState(organiser.bank_account_name || '')
     const [bankSortCode, setBankSortCode] = useState(organiser.bank_sort_code || '')
@@ -245,26 +274,30 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     }
 
     async function saveSocialLinks() {
+        // DEV-21: each link must be on that platform's own site with a profile path; a bare
+        // @handle is turned into the full link.
+        const cleaned: Record<string, string> = {}
         for (const p of PLATFORMS) {
-            const v = socialInputs[p.key]?.trim()
-            if (v && !isPlausibleUrl(v)) {
-                setErr('social', `Your ${p.label} link doesn’t look valid.`)
+            const v = normaliseSocialLink(p.key, socialInputs[p.key] || '')
+            if (v === null) {
+                setErr('social', `Your ${p.label} link doesn’t look valid. Paste the full link to your ${p.label} page, e.g. ${p.placeholder}`)
                 return
             }
+            cleaned[p.key] = v
         }
+        setSocialInputs(prev => ({ ...prev, ...cleaned }))
         setSocialSaving(true)
         // Keep anything stored under other keys (e.g. "website"); replace the eight platforms from the form
         const preserved = { ...(organiser.social_links || {}) }
         for (const p of PLATFORMS) delete preserved[p.key]
         const linksToSave: Record<string, string> = { ...preserved }
         for (const p of PLATFORMS) {
-            const v = socialInputs[p.key]?.trim()
-            if (v) linksToSave[p.key] = v
+            if (cleaned[p.key]) linksToSave[p.key] = cleaned[p.key]
         }
         const ok = await updateProfile('social', {
             social_links: linksToSave,
-            social_instagram: socialInputs.instagram?.trim() || null,
-            social_facebook: socialInputs.facebook?.trim() || null,
+            social_instagram: cleaned.instagram || null,
+            social_facebook: cleaned.facebook || null,
         })
         if (ok) flash(setSocialSaved)
         setSocialSaving(false)
@@ -542,6 +575,7 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
                         </div>
                     ))}
                 </div>
+                <p className="text-muted text-xs mt-3">We check each link points to the right site, but can’t tell if the page exists. Open your public page after saving to make sure every link works.</p>
                 {errors.social && <p className="text-warm-red text-xs mt-3">{errors.social}</p>}
                 <button type="button" onClick={saveSocialLinks} disabled={socialSaving} className={saveBtn}>
                     {socialSaved ? 'Saved ✓' : socialSaving ? 'Saving...' : 'Save Social Links'}
@@ -575,9 +609,13 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             <div className={card}>
                 <h2 className={cardTitle}>Notification Preferences</h2>
                 <div className="flex flex-col divide-y divide-border">
+                    <Toggle checked={alertPrefs.new_booking} onChange={v => setAlertPref('new_booking', v)} label="Alert me for each new booking" padded disabled={!alertPrefsLoaded} />
+                    <Toggle checked={alertPrefs.stock_alerts} onChange={v => setAlertPref('stock_alerts', v)} label="Alert me when tickets are running low or sold out" padded disabled={!alertPrefsLoaded} />
                     <Toggle checked={notifyDailySummary} onChange={setNotifyDailySummary} label="Daily booking summary" padded />
                     <Toggle checked={notifyPayout} onChange={setNotifyPayout} label="Payout notifications" padded />
                 </div>
+                {alertPrefsSaved && <p className="text-warm-green text-xs mt-3">Saved ✓</p>}
+                {errors.alerts && <p className="text-warm-red text-xs mt-3">{errors.alerts}</p>}
             </div>
 
             {/* Identity Verification */}

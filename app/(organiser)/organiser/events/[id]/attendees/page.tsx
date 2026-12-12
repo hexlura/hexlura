@@ -3,6 +3,10 @@ import { redirect, notFound } from 'next/navigation'
 import { resolveOrganiserId } from '@/lib/organiser-access'
 import { loadEventAttendees } from '@/lib/organiser-attendees'
 import { EventAttendeesPanel } from '@/components/organiser/EventAttendeesPanel'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: { absolute: 'Event attendees | Hexlura Organiser' } }
 
 interface PageProps {
     params: { id: string }

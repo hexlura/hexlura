@@ -5,6 +5,10 @@ import Link from 'next/link'
 import { EventForm } from '@/components/organiser/EventForm'
 import type { Event, TicketType } from '@/types'
 import { resolveOrganiserId } from '@/lib/organiser-access'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: { absolute: 'Edit event | Hexlura Organiser' } }
 
 interface EditEventPageProps {
     params: { id: string }

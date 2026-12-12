@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { EventForm } from '@/components/organiser/EventForm'
 import { resolveOrganiserId } from '@/lib/organiser-access'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: { absolute: 'New event | Hexlura Organiser' } }
 
 export default async function NewEventPage() {
     const supabase = createClient()

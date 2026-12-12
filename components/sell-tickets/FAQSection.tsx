@@ -26,7 +26,7 @@ const faqs = [
     },
     {
         q: 'How long does it take to set up an event?',
-        a: 'Less than 5 minutes! Simply create your free Hexlura account, set up your event details and ticket tiers, connect your Stripe account, and your custom event page is live and ready to sell.',
+        a: 'Less than 5 minutes! Simply create your Hexlura organiser account, set up your event details and ticket tiers, connect your Stripe account, and your custom event page is live and ready to sell.',
     },
     {
         q: 'What happens if an event is canceled?',

@@ -2,6 +2,10 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { OrganiserTicketForm } from '@/components/organiser/OrganiserSupport'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: { absolute: 'New support ticket | Hexlura Organiser' } }
 
 export const dynamic = 'force-dynamic'
 

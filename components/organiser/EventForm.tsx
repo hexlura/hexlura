@@ -115,6 +115,11 @@ function toSlug(title: string) {
         .replace(/^-|-$/g, '')
 }
 
+function isGeneratedSlug(slug: string, title: string) {
+    const base = toSlug(title)
+    return slug === base || (!!base && slug.startsWith(base + '-')) || /-copy(-|$)/.test(slug)
+}
+
 function priceToPence(str: string) {
     const n = parseFloat(str)
     return isNaN(n) ? 0 : Math.round(n * 100)
@@ -307,6 +312,20 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (!isEdit && title) setSlug(toSlug(title))
     }, [title, isEdit])
 
+    // DEV-17: on a draft that's being edited (e.g. a duplicated "… (Copy)"), the link follows a
+    // title change too, until the organiser types their own slug. Published events keep their
+    // slug (slugLocked), so links already shared never change.
+    // Starts "touched" when the saved slug looks hand-picked, so editing the title never
+    // overwrites a link the organiser chose. Slugs we generate (the title's slug, that plus
+    // a collision suffix, or an old "-copy-" duplicate slug) still follow the title.
+    const slugTouchedRef = useRef(!!event?.slug && !isGeneratedSlug(event.slug, event.title || ''))
+    const lastTitleRef = useRef(title)
+    useEffect(() => {
+        if (lastTitleRef.current === title) return
+        lastTitleRef.current = title
+        if (isEdit && !slugLocked && !slugTouchedRef.current && title) setSlug(toSlug(title))
+    }, [title, isEdit, slugLocked])
+
     // If editing and no tickets were passed (e.g. not yet saved to DB), fetch them client-side
     useEffect(() => {
         if (!event?.id || tickets.length > 0) return
@@ -364,6 +383,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
         window.addEventListener('beforeunload', warn)
         return () => window.removeEventListener('beforeunload', warn)
+    }, [bannerUnsaved, dirty])
+
+    // DEV-43 (recheck 9 Dec): beforeunload only covers closing/refreshing the tab. Leaving through
+    // the app's own menu or links is client-side navigation, so ask before following any in-app
+    // link while there are unsaved changes.
+    useEffect(() => {
+        if (!bannerUnsaved && !dirty) return
+        const onClick = (e: MouseEvent) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+            if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+            let url: URL
+            try { url = new URL(a.href, window.location.href) } catch { return }
+            if (url.origin !== window.location.origin) return
+            if (url.pathname === window.location.pathname && url.search === window.location.search) return
+            if (!window.confirm('You have unsaved changes on this event. Leave without saving?')) {
+                e.preventDefault()
+                e.stopPropagation()
+            }
+        }
+        document.addEventListener('click', onClick, true)
+        return () => document.removeEventListener('click', onClick, true)
     }, [bannerUnsaved, dirty])
 
     // Validation messages sit at the bottom of a long form; bring them into view when they appear.
@@ -1008,7 +1049,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                         <input
                             type="text"
                             value={slug}
-                            onChange={e => setSlug(e.target.value)}
+                            onChange={e => { slugTouchedRef.current = true; setSlug(e.target.value) }}
                             onBlur={e => setSlug(toSlug(e.target.value))}
                             className={slugLocked ? `${inputClass} opacity-60 cursor-not-allowed` : inputClass}
                             placeholder="your-event-slug"

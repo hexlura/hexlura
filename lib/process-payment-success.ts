@@ -13,6 +13,7 @@ import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { sendMetaEvent } from '@/lib/meta-capi'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
+import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -486,13 +487,19 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
                 .single()
 
             if (orgProfile) {
-                void supabase.from('notifications').insert({
-                    user_id: orgProfile.user_id,
-                    type: 'new_booking',
-                    title: 'New booking received',
-                    body: `New booking for ${eventData.title}. Ref: ${booking.booking_ref}`,
-                    link: `/organiser/events/${eventId}/attendees`,
-                })
+                // DEV-45: awaited — a Supabase query is only sent when awaited/then'd, so the old
+                // `void supabase.from(...).insert()` never reached the database.
+                const prefs = await getOrganiserNotificationPrefs(supabase, eventData.organiser_id)
+                if (prefs.new_booking) {
+                    const { error: notifyErr } = await supabase.from('notifications').insert({
+                        user_id: orgProfile.user_id,
+                        type: 'new_booking',
+                        title: 'New booking received',
+                        body: `New booking for ${eventData.title}. Ref: ${booking.booking_ref}`,
+                        link: `/organiser/events/${eventId}/attendees`,
+                    })
+                    if (notifyErr) console.error('Failed to insert organiser new_booking notification:', notifyErr.message)
+                }
 
                 const { data: organiserUser } = await supabase
                     .from('profiles')

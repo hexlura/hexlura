@@ -3,6 +3,10 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { statusLabel, categoryLabel, type SupportStatus, type SupportCategory } from '@/lib/support'
 import { UserReplyForm } from './user-reply-form'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: 'Support ticket | Hexlura' }
 
 export const dynamic = 'force-dynamic'
 

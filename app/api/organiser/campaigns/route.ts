@@ -18,7 +18,7 @@ export async function GET() {
     const adminClient = createAdminClient()
     const { data: campaigns, error } = await adminClient
         .from('organiser_email_campaigns')
-        .select('id, subject, status, recipient_count, sent_count, created_at, sent_at, event:events(title, slug), list:organiser_email_lists(name)')
+        .select('id, subject, status, recipient_count, sent_count, created_at, sent_at, consent_confirmed_at, event:events(title, slug), list:organiser_email_lists(name)')
         .eq('organiser_id', organiser.id)
         .order('created_at', { ascending: false })
 

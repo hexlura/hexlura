@@ -5,6 +5,13 @@ import { OrganiserSidebar } from '@/components/layout/OrganiserSidebar'
 import { OrganiserTopBar } from '@/components/layout/OrganiserTopBar'
 import MobileBottomNav from '@/components/layout/MobileBottomNav'
 import { getLatestLegalDocument } from '@/lib/legal'
+import type { Metadata } from 'next'
+
+// DEV-55: organiser pages had the public 'Hexlura | Discover Events' tab title.
+// Sections set a short title and this template adds the suffix.
+export const metadata: Metadata = {
+    title: { default: 'Dashboard | Hexlura Organiser', template: '%s | Hexlura Organiser' },
+}
 
 async function getUserTeamAccess(userId: string) {
     const serviceClient = createServiceClient()

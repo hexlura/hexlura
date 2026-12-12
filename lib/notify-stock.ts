@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 
 // "Only N left" — matches the common ticketing-platform threshold; not shown
 // anywhere else in the app today, so there's no existing constant to reuse.
@@ -25,8 +26,11 @@ export async function notifyStockLevelIfCrossed(
     const remainingBefore = quantityTotal - quantitySoldBefore
     const remainingAfter = quantityTotal - quantitySoldAfter
 
+    // DEV-45 (recheck 9 Dec): a fixed "10 left" line never fires for small ticket types (e.g. 3
+    // tickets: 1 left was never "crossing" 10). Use 20% of the allocation, at least 1, at most 10.
+    const threshold = Math.min(LOW_STOCK_THRESHOLD, Math.max(1, Math.ceil(quantityTotal * 0.2)))
     const soldOut = remainingAfter <= 0 && remainingBefore > 0
-    const lowStock = !soldOut && remainingAfter <= LOW_STOCK_THRESHOLD && remainingBefore > LOW_STOCK_THRESHOLD
+    const lowStock = !soldOut && remainingAfter <= threshold && remainingBefore > threshold
     if (!soldOut && !lowStock) return
 
     const { data: event } = await supabase
@@ -43,7 +47,10 @@ export async function notifyStockLevelIfCrossed(
         .single()
     if (!orgProfile?.user_id) return
 
-    await supabase.from('notifications').insert({
+    const prefs = await getOrganiserNotificationPrefs(supabase, event.organiser_id)
+    if (!prefs.stock_alerts) return
+
+    const { error } = await supabase.from('notifications').insert({
         user_id: orgProfile.user_id,
         type: soldOut ? 'ticket_sold_out' : 'ticket_low_stock',
         title: soldOut ? 'Ticket type sold out' : 'Ticket stock running low',
@@ -52,4 +59,5 @@ export async function notifyStockLevelIfCrossed(
             : `Only ${remainingAfter} left of "${ticketTypeName}" for ${event.title}.`,
         link: `/organiser/events/${eventId}/edit`,
     })
+    if (error) console.error('[notify-stock] notification insert failed:', error.message)
 }

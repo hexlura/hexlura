@@ -162,24 +162,26 @@ export default function EmailListsPage() {
                                     type="button"
                                     onClick={(e) => { e.preventDefault(); openRename(list) }}
                                     title="Rename list"
-                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted hover:bg-background hover:text-text transition-colors"
+                                    className="h-7 px-2 rounded-lg flex items-center gap-1 text-xs font-medium text-muted bg-background hover:text-text transition-colors"
                                 >
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                                    Rename
                                 </button>
                                 <button
                                     type="button"
                                     onClick={(e) => { e.preventDefault(); setDeletingId(list.id) }}
                                     title="Delete list"
-                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-muted hover:bg-background hover:text-accent transition-colors"
+                                    className="h-7 px-2 rounded-lg flex items-center gap-1 text-xs font-medium text-muted bg-background hover:text-accent transition-colors"
                                 >
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18" /><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6" /></svg>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18" /><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6" /></svg>
+                                    Delete
                                 </button>
                             </div>
                             <Link href={`/organiser/email-lists/${list.id}`} className="block">
                                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${CHIPS[i % CHIPS.length]}`}>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
                                 </div>
-                                <p className="font-medium truncate pr-14">{list.name}</p>
+                                <p className="font-medium truncate pr-36">{list.name}</p>
                                 <p className="text-xs text-muted mt-1">{list.entry_count.toLocaleString()} subscriber{list.entry_count === 1 ? '' : 's'}</p>
                                 <p className="text-xs text-muted mt-3">Created {fmtDate(list.created_at)}</p>
                             </Link>

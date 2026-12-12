@@ -25,12 +25,16 @@ interface CampaignHistoryItem {
     sent_count: number
     created_at: string
     sent_at: string | null
+    consent_confirmed_at: string | null
     event: { title: string } | null
     list: { name: string } | null
 }
 
 const fmtDate = (iso: string) =>
     new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+
+const fmtDateTime = (iso: string) =>
+    new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export default function CampaignsPage() {
     const [events, setEvents] = useState<EventLite[]>([])
@@ -96,8 +100,7 @@ export default function CampaignsPage() {
         setShowModal(true)
     }
 
-    async function handleCreateDraft(e: React.FormEvent) {
-        e.preventDefault()
+    async function createDraft(): Promise<DraftCampaign | null> {
         setCreateError('')
         setCreating(true)
         const res = await fetch('/api/organiser/campaigns', {
@@ -106,14 +109,30 @@ export default function CampaignsPage() {
             body: JSON.stringify({ eventId, listId, subject, message }),
         })
         const json = await res.json().catch(() => ({}))
+        setCreating(false)
         if (!res.ok) {
             setCreateError(json.error || 'Failed to create campaign.')
-        } else {
-            setDraft(json.campaign)
-            setConsentConfirmed(false)
-            setSendError('')
+            return null
         }
-        setCreating(false)
+        setDraft(json.campaign)
+        setConsentConfirmed(false)
+        setSendError('')
+        return json.campaign as DraftCampaign
+    }
+
+    async function handleCreateDraft(e: React.FormEvent) {
+        e.preventDefault()
+        await createDraft()
+    }
+
+    // DEV-49: a test can be sent straight from the compose step. It saves the
+    // draft first (the test route needs one), then shows the preview step with
+    // the test result, so nothing goes to the list until Confirm & Send.
+    async function handleComposeTest(e: React.MouseEvent<HTMLButtonElement>) {
+        const form = e.currentTarget.form
+        if (form && !form.reportValidity()) return
+        const created = await createDraft()
+        if (created) await sendTest(created.id)
     }
 
     // Deletes the unsent draft on the server. `keepFields` returns to the compose step with the text intact.
@@ -139,9 +158,13 @@ export default function CampaignsPage() {
 
     async function handleTestSend() {
         if (!draft) return
+        await sendTest(draft.id)
+    }
+
+    async function sendTest(campaignId: string) {
         setTestSending(true)
         setTestMsg(null)
-        const res = await fetch(`/api/organiser/campaigns/${draft.id}/test-send`, { method: 'POST' })
+        const res = await fetch(`/api/organiser/campaigns/${campaignId}/test-send`, { method: 'POST' })
         const json = await res.json().catch(() => ({}))
         setTestMsg(res.ok
             ? { type: 'success', text: 'Test email sent to your account address.' }
@@ -231,6 +254,11 @@ export default function CampaignsPage() {
                                 {item.event?.title} · {item.list?.name} · {item.sent_count.toLocaleString()}/{item.recipient_count.toLocaleString()} delivered
                                 {item.sent_at ? ` · ${fmtDate(item.sent_at)}` : ''}
                             </p>
+                            {item.consent_confirmed_at && (
+                                <p className="text-[11px] text-muted mt-1">
+                                    Permission to email this list confirmed by you on {fmtDateTime(item.consent_confirmed_at)}
+                                </p>
+                            )}
                         </div>
                     ))}
                 </div>
@@ -314,8 +342,17 @@ export default function CampaignsPage() {
                                         />
                                     </div>
                                     {createError && <p className="text-warm-red text-xs">{createError}</p>}
+                                    <p className="text-xs text-muted">Nothing goes to your list until you confirm on the next step. You can send yourself a test first.</p>
                                 </div>
-                                <div className="flex items-center justify-end gap-3 px-6 py-5 border-t border-border">
+                                <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-5 border-t border-border">
+                                    <button
+                                        type="button"
+                                        onClick={handleComposeTest}
+                                        disabled={creating || testSending || loading}
+                                        className="mr-auto text-sm font-semibold text-accent hover:underline disabled:opacity-60"
+                                    >
+                                        {testSending ? 'Sending test…' : 'Send test to myself'}
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={closeModal}
