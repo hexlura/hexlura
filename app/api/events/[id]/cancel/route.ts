@@ -70,18 +70,26 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         // stays a separate, admin-reviewed step (refund_requests / admin refund action),
         // same as it already is today; only the status that was never being updated.
         if (bookingIds.length) {
-            await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', bookingIds)
-            await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', bookingIds)
+            const { error: bookingsErr } = await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', bookingIds)
+            if (bookingsErr) console.error('[cancel-event] bookings not voided:', bookingsErr)
+            const { error: itemsErr } = await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', bookingIds)
+            if (itemsErr) console.error('[cancel-event] tickets not voided:', itemsErr)
         }
 
-        for (const b of bookingList) {
-            void adminClient.from('notifications').insert({
+        // DEV-59: these inserts were fired with `void`, and a Supabase query only
+        // runs when awaited, so buyers never got the in-app "Event cancelled" alert.
+        const alertRows = bookingList
+            .filter(b => b.user_id)
+            .map(b => ({
                 user_id: b.user_id,
                 type: 'event_cancelled',
                 title: 'Event cancelled',
                 body: `${event.title} has been cancelled. If you paid for tickets, you will receive a full refund.`,
                 link: '/bookings',
-            })
+            }))
+        if (alertRows.length) {
+            const { error: alertErr } = await adminClient.from('notifications').insert(alertRows)
+            if (alertErr) console.error('[cancel-event] buyer alerts not saved:', alertErr)
         }
 
         if (bookingIds.length) {
