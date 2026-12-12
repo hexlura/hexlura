@@ -35,8 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     const newTitle = startAtOverride ? source.title : `${source.title} (Copy)`
     // Built from the new title (e.g. "chathan-copy"), not the source's slug + a timestamp -
-    // the organiser can still edit it, or the title, before publishing (slug won't follow a
-    // later title edit automatically, same as a brand new event).
+    // the organiser can still edit it, or the title, before publishing. While the copy is a
+    // draft, renaming it also updates the link (EventForm), unless they typed their own slug.
     let slug = toSlug(newTitle) || `event-${Date.now().toString(36)}`
 
     const insertPayload = {

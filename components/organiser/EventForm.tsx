@@ -307,6 +307,17 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (!isEdit && title) setSlug(toSlug(title))
     }, [title, isEdit])
 
+    // DEV-17: on a draft that's being edited (e.g. a duplicated "… (Copy)"), the link follows a
+    // title change too, until the organiser types their own slug. Published events keep their
+    // slug (slugLocked), so links already shared never change.
+    const slugTouchedRef = useRef(false)
+    const lastTitleRef = useRef(title)
+    useEffect(() => {
+        if (lastTitleRef.current === title) return
+        lastTitleRef.current = title
+        if (isEdit && !slugLocked && !slugTouchedRef.current && title) setSlug(toSlug(title))
+    }, [title, isEdit, slugLocked])
+
     // If editing and no tickets were passed (e.g. not yet saved to DB), fetch them client-side
     useEffect(() => {
         if (!event?.id || tickets.length > 0) return
@@ -1008,7 +1019,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                         <input
                             type="text"
                             value={slug}
-                            onChange={e => setSlug(e.target.value)}
+                            onChange={e => { slugTouchedRef.current = true; setSlug(e.target.value) }}
                             onBlur={e => setSlug(toSlug(e.target.value))}
                             className={slugLocked ? `${inputClass} opacity-60 cursor-not-allowed` : inputClass}
                             placeholder="your-event-slug"
