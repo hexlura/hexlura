@@ -27,7 +27,7 @@ const steps: Step[] = [
         num: '01',
         label: 'Step 01 - Sign Up',
         title: 'Create your account',
-        desc: 'Sign up free in seconds. No credit card required.',
+        desc: 'Sign up in a few minutes. No credit card required.',
         gradient: 'linear-gradient(155deg, #ffd6e6 0%, #ff9dc0 100%)',
         text: 'dark',
         Icon: UserRoundPlus,

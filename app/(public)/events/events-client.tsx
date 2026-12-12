@@ -7,6 +7,7 @@ import EventCard from '@/components/events/EventCard'
 import { Event } from '@/types'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { CATEGORIES } from '@/lib/config/categories'
+import { LONDON_BOROUGHS, isLondon } from '@/lib/uk-places'
 
 const CITIES = ['Any', 'London', 'Manchester', 'Birmingham', 'Leeds', 'Glasgow', 'Edinburgh', 'Bristol', 'Liverpool', 'Cardiff', 'Belfast']
 
@@ -154,7 +155,16 @@ export default function BrowseEventsClient() {
         if (esc) q = q.or(`title.ilike.%${esc}%,description.ilike.%${esc}%,category.ilike.%${esc}%`)
       }
       if (category && category !== 'All') q = q.eq('category', category)
-      if (location && location !== 'Any') q = q.ilike('venue_city', `%${location.replace(/[\\%_]/g, m => '\\' + m)}%`)
+      if (location && location !== 'Any') {
+        // DEV-02: older London events saved the borough as the city, so "London" also
+        // matches the boroughs (quoted for PostgREST's in() list, as several contain spaces).
+        if (isLondon(location)) {
+          const boroughs = LONDON_BOROUGHS.map(b => `"${b}"`).join(',')
+          q = q.or(`venue_city.ilike.%london%,venue_city.in.(${boroughs})`)
+        } else {
+          q = q.ilike('venue_city', `%${location.replace(/[\\%_]/g, m => '\\' + m)}%`)
+        }
+      }
 
       if (minPrice > 0) q = q.gte('ticket_types.price_pence', minPrice * 100)
       if (maxPrice < 500) q = q.lte('ticket_types.price_pence', maxPrice * 100)

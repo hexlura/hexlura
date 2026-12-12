@@ -74,7 +74,7 @@ export default function HeroSection() {
                 href={ctaHref}
                 className={`${styles.btnPrimary} bg-hexred text-white font-bold py-4 px-8 rounded-full text-center uppercase tracking-wider text-sm shadow-[0_10px_30px_-8px_rgba(234,40,69,0.55)]`}
               >
-                Start selling — free
+                Start selling
               </Link>
               <a
                 href="#calculator"
