@@ -54,10 +54,15 @@ export async function updateSession(request: NextRequest) {
     const isOrganiserCheckinPath = /^\/organiser\/events\/[^/]+\/(checkin|attendees)/.test(pathname)
     const isProtectedRoute = isAdminRoute || isOrganiserRoute || isPromoterRoute || isAccountRoute || isCheckinRoute
 
-    // Helper: redirect while preserving session cookies
-    function redirectTo(path: string): NextResponse {
+    // Helper: redirect while preserving session cookies. With `next`, the query string is replaced
+    // by ?next=<that path> (other redirects keep the original query, as before).
+    function redirectTo(path: string, next?: string): NextResponse {
         const url = request.nextUrl.clone()
         url.pathname = path
+        if (next !== undefined) {
+            url.search = ''
+            url.searchParams.set('next', next)
+        }
         const redirectRes = NextResponse.redirect(url)
         supabaseResponse.cookies.getAll().forEach(cookie => {
             redirectRes.cookies.set(cookie)
@@ -65,9 +70,11 @@ export async function updateSession(request: NextRequest) {
         return redirectRes
     }
 
-    // Unauthenticated users trying to access protected routes → login
+    // Unauthenticated users trying to access protected routes → login, with ?next= so they come
+    // back to the page they asked for once logged in (DEV-31). The login page and actions only
+    // follow next through safeNextPath, so only a same-site path is ever used.
     if (!user && isProtectedRoute) {
-        return redirectTo('/auth/login')
+        return redirectTo('/auth/login', pathname + request.nextUrl.search)
     }
 
     // Guest (anonymous) sessions are real Supabase sessions that anyone can mint with the public

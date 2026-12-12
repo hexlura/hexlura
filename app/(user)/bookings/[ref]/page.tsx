@@ -2,7 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import { formatPence, allocateFee } from '@/lib/fees'
 import { Booking } from '@/types'
-import { aggregateBookingItems, type RawBookingItem } from '@/lib/booking-aggregation'
+import { aggregateBookingItems, reconcileDiscountedRows, type RawBookingItem } from '@/lib/booking-aggregation'
+import { formatVenueLine } from '@/lib/format-address'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
 import { isRefundWindowOpen } from '@/lib/refund-policy'
 import Link from 'next/link'
@@ -96,7 +97,12 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
     ).length
 
     // Collapse group-ticket member rows into a single line per ticket type.
-    const displayItems = aggregateBookingItems((bookingRaw?.items ?? []) as unknown as RawBookingItem[])
+    // DEV-38: older bookings stored prices with the discount already off; show them so the lines add up
+    const { rows: displayItems, discountIncludedInRows } = reconcileDiscountedRows(
+        aggregateBookingItems((bookingRaw?.items ?? []) as unknown as RawBookingItem[]),
+        booking.ticket_subtotal_pence,
+        discount,
+    )
     // Each line shows its all-in price (ticket + its share of all fees)
     const lineFees = allocateFee(displayItems.map(r => r.subtotal_pence), totalFee)
 
@@ -117,7 +123,7 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
                     <p className="text-xs font-mono text-muted mb-1">{booking.booking_ref}</p>
                     <h1 className="font-heading text-3xl tracking-wide">{event?.title || 'Booking'}</h1>
                     <p className="text-sm text-muted mt-1">
-                        {[event?.venue_name, event?.venue_address].filter(Boolean).join(', ')}
+                        {formatVenueLine(event?.venue_name, event?.venue_address)}
                         {eventDate && ` · ${eventDate}, ${eventTime}`}
                     </p>
                 </div>
@@ -171,8 +177,11 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
                         ))}
                         {discount > 0 && (
                             <tr className="border-b border-border">
-                                <td colSpan={2} className="py-3 text-success">Promo discount</td>
-                                <td className="py-3 text-right text-success">-{formatPence(discount)}</td>
+                                <td colSpan={2} className="py-3 text-success">
+                                    Promo discount
+                                    {discountIncludedInRows && <span className="block text-xs text-muted">Already taken off the prices above</span>}
+                                </td>
+                                <td className="py-3 text-right text-success">{discountIncludedInRows ? '' : '-'}{formatPence(discount)}</td>
                             </tr>
                         )}
                     </tbody>

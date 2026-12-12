@@ -54,7 +54,7 @@ const steps: Step[] = [
         num: '04',
         label: 'Step 04 - Get Paid',
         title: 'Get paid in full',
-        desc: 'Receive 100% of face value after your event.',
+        desc: 'With Stripe, sales reach your account as buyers pay. Or request a bank payout after your event.',
         gradient: 'linear-gradient(155deg, #ff4d67 0%, #ea2845 100%)',
         text: 'light',
         Icon: BadgeCheck,

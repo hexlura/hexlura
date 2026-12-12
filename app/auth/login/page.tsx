@@ -41,7 +41,8 @@ function LoginContent() {
         setError('')
         setGoogleLoading(true)
         try {
-            const result = await signInWithGoogle()
+            // Pass next so Google sign-in also returns the buyer to the page they asked for (DEV-31)
+            const result = await signInWithGoogle(next || undefined)
             if (result?.error) {
                 setError(result.error)
             }
