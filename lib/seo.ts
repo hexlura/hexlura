@@ -34,6 +34,26 @@ async function getPageSeo(pagePath: string): Promise<SeoMetadata | null> {
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.hexlura.com'
 
+// DEV-11: used only when the admin hasn't set an image in SEO settings, so every page
+// still has a share picture on WhatsApp/Instagram/Google.
+const FALLBACK_OG_IMAGE = `${SITE_URL}/og-default.jpg`
+
+// DEV-11: each main page gets its own description when the admin hasn't set one in
+// /admin/seo, instead of all sharing the site-wide default.
+const STATIC_PAGE_DESCRIPTIONS: Record<string, string> = {
+    '/': 'Find and book live events across the UK: club nights, concerts, cultural festivals, comedy and more. Secure tickets with a QR code on your phone.',
+    '/events': 'Browse upcoming events across the UK. Filter by city, date, category and price, then book your tickets in a few taps.',
+    '/browse': 'Browse upcoming events across the UK by city, date and category, and book your tickets on Hexlura.',
+    '/how-it-works': 'How Hexlura works for buyers and organisers: find an event, book securely, get a QR ticket, and check in at the door.',
+    '/business': 'Sell tickets for your events with Hexlura. List it, we help you promote it, and manage bookings, check-in and payouts in one place.',
+    '/about': 'About Hexlura, the UK event ticketing platform helping organisers sell tickets and buyers discover events near them.',
+    '/contact': 'Contact the Hexlura team about a booking, selling tickets for your event, or anything else.',
+    '/terms': 'The terms of service for using Hexlura to buy or sell event tickets.',
+    '/privacy': 'How Hexlura collects, uses and protects your personal data.',
+    '/refund-policy': 'Hexlura refund policy: when ticket refunds apply and how to request one.',
+    '/cookies': 'How Hexlura uses cookies and how you can manage your cookie choices.',
+}
+
 function buildMetadata(
     seo: SeoMetadata | null,
     defaults: SeoGlobalDefaults,
@@ -44,7 +64,7 @@ function buildMetadata(
 ): Metadata {
     const title = seo?.title || fallbackTitle
     const description = seo?.description || fallbackDescription || defaults.default_description
-    const ogImage = seo?.og_image_url || fallbackOgImage || defaults.default_og_image || undefined
+    const ogImage = seo?.og_image_url || fallbackOgImage || defaults.default_og_image || FALLBACK_OG_IMAGE
     // Admin override wins; otherwise default to this page's own URL so every page carries one.
     const canonical = seo?.canonical_url || (canonicalPath ? `${SITE_URL}${canonicalPath}` : undefined)
 
@@ -90,7 +110,8 @@ export async function getStaticPageMetadata(pagePath: string): Promise<Metadata>
     ])
 
     const fallbackTitle = `${formatPathAsTitle(pagePath)} | ${defaults.site_name}`
-    return buildMetadata(pageSeo, defaults, fallbackTitle, defaults.default_description, undefined, pagePath)
+    const description = STATIC_PAGE_DESCRIPTIONS[pagePath] || defaults.default_description
+    return buildMetadata(pageSeo, defaults, fallbackTitle, description, undefined, pagePath)
 }
 
 /**

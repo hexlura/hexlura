@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const serviceClient = createServiceClient();
     const { data: org } = await serviceClient
         .from('organiser_profiles')
-        .select('org_name, description, logo_url')
+        .select('org_name, description, logo_url, cover_url')
         .eq('slug', params.slug)
         .single();
 
@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
         {
             title: org.org_name,
             description: plainDescription,
-            ogImage: org.logo_url || undefined,
+            // DEV-11: the wide cover suits link previews best; fall back to the logo.
+            ogImage: org.cover_url || org.logo_url || undefined,
         }
     );
 }
