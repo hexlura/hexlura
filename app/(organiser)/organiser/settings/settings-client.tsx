@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { validateImageFile, prepareImage, storagePathFromUrl, friendlyUploadError } from '@/lib/compress-image'
 import { isPlausibleUrl, normaliseSocialLink } from '@/lib/validate-url'
+import { DEFAULT_ORGANISER_NOTIFICATION_PREFS, parseOrganiserNotificationPrefs, type OrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 import type { OrganiserProfile } from '@/types'
 
 // The eight platforms shown in the design. Anything else already stored in social_links (e.g. "website") is preserved.
@@ -168,6 +169,28 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     // ── Notifications (UI only — these toggles are not persisted, as before) ──
     const [notifyDailySummary, setNotifyDailySummary] = useState(false)
     const [notifyPayout, setNotifyPayout] = useState(true)
+
+    // DEV-45: in-app alert switches, saved as soon as they're flipped. Read separately so the
+    // page still works if migration 095 (notification_prefs column) hasn't been applied yet.
+    const [alertPrefs, setAlertPrefs] = useState<OrganiserNotificationPrefs>(DEFAULT_ORGANISER_NOTIFICATION_PREFS)
+    const [alertPrefsSaved, setAlertPrefsSaved] = useState(false)
+    useEffect(() => {
+        const supabase = createClient()
+        supabase.from('organiser_profiles').select('notification_prefs').eq('id', organiser.id).maybeSingle()
+            .then(({ data, error }) => {
+                if (error) { console.error('[Settings] notification prefs read failed:', error.message); return }
+                setAlertPrefs(parseOrganiserNotificationPrefs((data as { notification_prefs?: unknown } | null)?.notification_prefs))
+            })
+    }, [organiser.id])
+
+    async function setAlertPref(key: keyof OrganiserNotificationPrefs, value: boolean) {
+        const previous = alertPrefs
+        const next = { ...alertPrefs, [key]: value }
+        setAlertPrefs(next)
+        const ok = await updateProfile('alerts', { notification_prefs: next })
+        if (ok) flash(setAlertPrefsSaved)
+        else setAlertPrefs(previous)
+    }
 
     // ── Payout method (bank transfer is the legacy route; Connect is the standard one) ──
     const [bankAccountName, setBankAccountName] = useState(organiser.bank_account_name || '')
@@ -580,9 +603,13 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             <div className={card}>
                 <h2 className={cardTitle}>Notification Preferences</h2>
                 <div className="flex flex-col divide-y divide-border">
+                    <Toggle checked={alertPrefs.new_booking} onChange={v => setAlertPref('new_booking', v)} label="Alert me for each new booking" padded />
+                    <Toggle checked={alertPrefs.stock_alerts} onChange={v => setAlertPref('stock_alerts', v)} label="Alert me when tickets are running low or sold out" padded />
                     <Toggle checked={notifyDailySummary} onChange={setNotifyDailySummary} label="Daily booking summary" padded />
                     <Toggle checked={notifyPayout} onChange={setNotifyPayout} label="Payout notifications" padded />
                 </div>
+                {alertPrefsSaved && <p className="text-warm-green text-xs mt-3">Saved ✓</p>}
+                {errors.alerts && <p className="text-warm-red text-xs mt-3">{errors.alerts}</p>}
             </div>
 
             {/* Identity Verification */}
