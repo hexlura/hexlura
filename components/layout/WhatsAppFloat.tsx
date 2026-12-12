@@ -23,11 +23,19 @@ function hiddenOn(pathname: string): boolean {
     )
 }
 
+// DEV-36 (recheck 9 Dec): on a phone, event pages are a single narrow column, so wherever the
+// button floats it covers the address, prices or the ticket buttons as the buyer scrolls.
+// Hide it there on small screens; WhatsApp stays on every other page and on desktop.
+function hiddenOnPhone(pathname: string): boolean {
+    return /^\/events\/[^/]+\/?$/.test(pathname)
+}
+
 interface Frac { fx: number; fy: number }
 
 export function WhatsAppFloat({ number, message }: { number: string; message: string }) {
     const pathname = usePathname()
     const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+    const [isPhone, setIsPhone] = useState(false)
     const frac = useRef<Frac>({ fx: 1, fy: 1 })
     const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null)
     const justDragged = useRef(false)
@@ -67,12 +75,13 @@ export function WhatsAppFloat({ number, message }: { number: string; message: st
         frac.current = start
         place(toPx(start))
 
-        const onResize = () => place(toPx(frac.current))
+        setIsPhone(window.innerWidth < 768)
+        const onResize = () => { setIsPhone(window.innerWidth < 768); place(toPx(frac.current)) }
         window.addEventListener('resize', onResize)
         return () => window.removeEventListener('resize', onResize)
     }, [toPx, toFrac, place])
 
-    if (!pos || hiddenOn(pathname || '')) return null
+    if (!pos || hiddenOn(pathname || '') || (isPhone && hiddenOnPhone(pathname || ''))) return null
 
     function onPointerDown(e: React.PointerEvent<HTMLAnchorElement>) {
         if (e.pointerType === 'mouse' && e.button !== 0) return
