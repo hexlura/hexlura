@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { formatPence } from '@/lib/fees'
+import { aggregateBookingItems } from '@/lib/booking-aggregation'
 import { MetaPixelPurchase } from '@/components/analytics/MetaPixelEvents'
 
 interface BookingData {
@@ -244,20 +245,23 @@ function SuccessContent() {
 
                         {booking.items?.length > 0 && (
                             <div className="space-y-1.5 text-sm border-t border-border pt-4">
-                                {booking.items.map((item, i) => {
-                                    const isGroup = item.ticket_type?.is_group === true
-                                    const groupSize = item.ticket_type?.group_size ?? 1
-                                    return (
-                                        <div key={i} className="flex justify-between">
-                                            <span className="text-muted">{item.ticket_type?.name || 'Ticket'}</span>
-                                            <span>
-                                                {isGroup
-                                                    ? `× ${item.quantity} group (${item.quantity * groupSize} people)`
-                                                    : `× ${item.quantity}`}
-                                            </span>
-                                        </div>
-                                    )
-                                })}
+                                {/* Group tickets are stored one row per member: collapse them to one line per ticket type (NEW-5). */}
+                                {aggregateBookingItems(booking.items.map((item, i) => ({
+                                    id: String(i),
+                                    quantity: item.quantity,
+                                    unit_price_pence: null,
+                                    attendee_name: null,
+                                    ticket_type: item.ticket_type,
+                                }))).map(row => (
+                                    <div key={row.key} className="flex justify-between">
+                                        <span className="text-muted">{row.name}</span>
+                                        <span>
+                                            {row.is_group
+                                                ? `× ${row.quantity} group (${row.quantity * row.group_size} people)`
+                                                : `× ${row.quantity}`}
+                                        </span>
+                                    </div>
+                                ))}
                             </div>
                         )}
 

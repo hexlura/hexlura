@@ -3,6 +3,7 @@ import { redirect, notFound } from 'next/navigation'
 import { formatPence, allocateFee } from '@/lib/fees'
 import { Booking } from '@/types'
 import { aggregateBookingItems, type RawBookingItem } from '@/lib/booking-aggregation'
+import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
 import { isRefundWindowOpen } from '@/lib/refund-policy'
 import Link from 'next/link'
 import RefundButton from './refund-button'
@@ -86,11 +87,13 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         (eventCancelled || isRefundWindowOpen(refundPolicy, hoursUntilEvent)) &&
         !activeRefund
 
-    type ExtendedItem = { quantity: number; ticket_type?: { is_group?: boolean; group_size?: number } | null }
-    const totalTickets = ((bookingRaw?.items ?? []) as unknown as ExtendedItem[]).reduce((sum, item) => {
-        if (item.ticket_type?.is_group) return sum + (item.ticket_type.group_size ?? 1)
-        return sum + item.quantity
-    }, 0)
+    // Count tickets exactly as the PDF route does (one per group-member row), so every
+    // "Ticket N" button points at a PDF that exists. Adding group_size per row counted a
+    // Group of 2 as 4 tickets, and tickets 3 and 4 returned 404 (NEW-5).
+    const totalTickets = buildTicketDescriptors(
+        (bookingRaw?.items ?? []) as unknown as BookingItemRow[],
+        booking.booking_ref,
+    ).length
 
     // Collapse group-ticket member rows into a single line per ticket type.
     const displayItems = aggregateBookingItems((bookingRaw?.items ?? []) as unknown as RawBookingItem[])
