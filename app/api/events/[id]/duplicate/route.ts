@@ -47,6 +47,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         tags: source.tags,
         venue_name: source.venue_name,
         venue_address: source.venue_address,
+        // NEW-4: the city wasn't copied, so every copy / repeat date opened with an empty
+        // (required) City while the address still showed the area.
+        venue_city: source.venue_city,
         venue_postcode: source.venue_postcode,
         start_at: startAtOverride || source.start_at,
         end_at: endAtOverride || source.end_at,

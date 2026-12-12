@@ -182,6 +182,19 @@ function joinAddress(address: string, city: string): string {
     return `${a}, ${c}`
 }
 
+// postcodes.io result -> the city we store. Greater London postcodes have no single matching
+// admin_district (32 boroughs + City of London) — postcodes.io's broader "region" is "London" for
+// all of them. Everywhere else, admin_district is the city/town; normalise the few that don't
+// match their common name exactly.
+const DISTRICT_ALIASES: Record<string, string> = {
+    'City of Edinburgh': 'Edinburgh',
+    'Bristol, City of': 'Bristol',
+}
+function townFromPostcodeResult(result: { region?: string | null; admin_district?: string | null; parish?: string | null }): string {
+    const district = result.admin_district || result.parish || ''
+    return result.region === 'London' ? 'London' : (DISTRICT_ALIASES[district] || district)
+}
+
 export function EventForm({ organiserId, event, ticketTypes: initTickets, stripeReady = true }: EventFormProps) {
     const router = useRouter()
     const isEdit = !!event
@@ -376,6 +389,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         setDirty(true)
     }, [title, category, tags, description, youtubeUrl, startAt, endAt, checkinStartAt, checkinEndAt,
         venueName, venueAddress, venueCity, venuePostcode, minAge, refundPolicy, ticketAvailability])
+
+    // NEW-4: events saved without a city (copies made before the duplicate fix, and older events)
+    // reopened with an empty required City. When that happens, fill it from the saved postcode
+    // once, the same way the Look Up button does. Only the city is set; nothing is saved until
+    // the organiser saves (or a draft autosaves).
+    useEffect(() => {
+        if (!event?.id || venueCity.trim()) return
+        const pc = venuePostcode.trim()
+        if (pc.length < 5) return
+        let cancelled = false
+        fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc)}`)
+            .then(res => res.json())
+            .then(json => {
+                if (cancelled || json?.status !== 200 || !json.result) return
+                const town = townFromPostcodeResult(json.result)
+                if (town) setVenueCity(prev => prev.trim() ? prev : town)
+            })
+            .catch(() => { /* leave the field for the organiser to fill */ })
+        return () => { cancelled = true }
+        // Run once on open; later edits use the Look Up button.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     // Don't let an organiser close the tab or refresh with changes that were never saved.
     useEffect(() => {
@@ -770,18 +805,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             const res = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(pc)}`)
             const json = await res.json()
             if (json.status === 200 && json.result) {
-                // Greater London postcodes have no single matching admin_district (32 boroughs +
-                // City of London) — postcodes.io's broader "region" is "London" for all of them.
-                // Everywhere else, admin_district is the city/town; normalise the few that don't
-                // match their common name exactly.
-                const DISTRICT_ALIASES: Record<string, string> = {
-                    'City of Edinburgh': 'Edinburgh',
-                    'Bristol, City of': 'Bristol',
-                }
-                const district = json.result.admin_district || json.result.parish || ''
-                const town = json.result.region === 'London'
-                    ? 'London'
-                    : (DISTRICT_ALIASES[district] || district)
+                const town = townFromPostcodeResult(json.result)
                 if (town) setVenueCity(town)
                 if (!venueAddress.trim()) setVenueAddress('')
                 if (json.result.latitude) setVenueLat(json.result.latitude)
