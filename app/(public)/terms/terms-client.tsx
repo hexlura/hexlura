@@ -187,7 +187,7 @@ export default function TermsClient() {
                     <ul style={{ paddingLeft: '24px', margin: '0 0 16px' }}>
                         {[
                             'Where the Organiser has connected Stripe Connect, each sale is credited to the Organiser\'s own Stripe account as the buyer pays',
-                            'Where the Organiser is paid by bank transfer instead, earnings appear in the Organiser\'s Payouts page once the Event has ended, and the Organiser requests a withdrawal there. A requested payout is released within 2 days of the request',
+                            'Where the Organiser is paid by bank transfer instead, earnings appear in the Organiser\'s Payouts page after the Event has ended, and the Organiser requests a withdrawal there. A requested payout is released within 2 days of the request',
                             'Where a sale came through a promoter\'s link, the promoter\'s agreed commission is paid from the Organiser\'s share of that sale',
                             'Where the Organiser changes their bank details, bank payouts are held for 7 days after the change as a security check',
                             'Booking fees are charged to ticket buyers in addition to the ticket price and are not deducted from Organiser proceeds. Organisers receive 100% of the ticket face value, less any discounts the Organiser has applied',

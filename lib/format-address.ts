@@ -12,8 +12,9 @@
 
 const COUNTRY_KEYS = new Set(['uk', 'unitedkingdom', 'gb', 'greatbritain'])
 
+// Comparison key: case, accents, spaces and punctuation ignored; letters of any script kept
 function key(s: string): string {
-    return s.toLowerCase().replace(/[^a-z0-9]/g, '')
+    return s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 }
 
 function escapeRegExp(s: string): string {
@@ -23,9 +24,11 @@ function escapeRegExp(s: string): string {
 /** Address parts, tidied, without the postcode. */
 function addressParts(address: string | null | undefined, postcode: string, venueName?: string | null): string[] {
     const pcKey = key(postcode)
-    // Matches the postcode at the end of a part, with or without its inner space ("London N7 9AP")
-    const pcAtEnd = pcKey
-        ? new RegExp(`\\s*${pcKey.split('').map(escapeRegExp).join('\\s*')}\\s*$`, 'i')
+    // Matches the postcode as the last word(s) of a part, with any spacing or punctuation inside or
+    // after it ("London N7 9AP", "London N7-9AP.", "London (N7 9AP)"), but not inside a word.
+    // Only for postcode-length values, so junk like "1" or "TBA" never cuts into an address.
+    const pcAtEnd = pcKey.length >= 5
+        ? new RegExp(`(^|[\\s,(])[^\\p{L}\\p{N}]*${pcKey.split('').map(escapeRegExp).join('[^\\p{L}\\p{N}]*')}[^\\p{L}\\p{N}]*$`, 'iu')
         : null
     const nameKey = venueName ? key(venueName) : ''
 
@@ -34,7 +37,7 @@ function addressParts(address: string | null | undefined, postcode: string, venu
     for (const raw of (address || '').split(',')) {
         let part = raw.trim()
         if (!part) continue
-        if (pcAtEnd && key(part) !== pcKey && key(part).endsWith(pcKey)) {
+        if (pcAtEnd && key(part) !== pcKey) {
             part = part.replace(pcAtEnd, '').trim()
         }
         const k = key(part)

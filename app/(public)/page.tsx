@@ -162,7 +162,7 @@ export default async function HomePage() {
     return (
         <FeeProvider fees={listingFees}>
         <div>
-            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} />}
+            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} showBarLink={searchMatchesAnyEvent(SEASONS[homeTheme.season].bar.q, events)} />}
             {/* ── HERO ── */}
             <section
                 className="relative overflow-hidden pt-32 pb-20 lg:pt-40 lg:pb-28"
