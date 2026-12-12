@@ -1,6 +1,6 @@
 // DEV-02: events created before the postcode Look Up was fixed saved the London borough
 // (e.g. "Camden", "Hillingdon") as venue_city instead of "London". Until those rows are
-// corrected (see supabase/scripts/dev-02-london-borough-cities.sql), filtering by "London"
+// corrected (see supabase/manual/dev-02-london-borough-cities.sql), filtering by "London"
 // also matches any of the 32 boroughs or the City of London.
 export const LONDON_BOROUGHS = [
     'Barking and Dagenham', 'Barnet', 'Bexley', 'Brent', 'Bromley', 'Camden', 'City of London',
