@@ -13,8 +13,10 @@
 const COUNTRY_KEYS = new Set(['uk', 'unitedkingdom', 'gb', 'greatbritain'])
 
 // Comparison key: case, accents, spaces and punctuation ignored; letters of any script kept
+// (built with new RegExp because the project's TS target does not allow the u flag in literals)
+const NOT_LETTER_OR_DIGIT = new RegExp('[^\\p{L}\\p{N}]', 'gu')
 function key(s: string): string {
-    return s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+    return s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(NOT_LETTER_OR_DIGIT, '')
 }
 
 function escapeRegExp(s: string): string {
