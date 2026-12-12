@@ -23,10 +23,21 @@ interface ListData {
 const fmtDate = (iso: string) =>
     new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 
+// DEV-49: show how each contact came onto the list, so the organiser has a
+// record of the basis they rely on when emailing them.
 function sourceLabel(source: string) {
-    if (source === 'manual') return 'Manual'
+    if (source === 'manual') return 'Added by you'
     if (source === 'csv') return 'CSV import'
+    if (source === 'attendees') return 'Past attendee'
+    if (source === 'followers') return 'Follower'
     return source ? source.charAt(0).toUpperCase() + source.slice(1) : '—'
+}
+
+function sourceBasis(source: string) {
+    if (source === 'attendees') return 'Booked one of your events'
+    if (source === 'followers') return 'Follows you on Hexlura'
+    if (source === 'csv' || source === 'manual') return 'Your own contact: you confirm permission at each send'
+    return ''
 }
 
 export default function EmailListDetailPage() {
@@ -273,7 +284,7 @@ export default function EmailListDetailPage() {
                             <thead>
                                 <tr className="text-left text-xs text-muted uppercase tracking-wider border-b border-border">
                                     <th className="font-medium py-3.5 px-6">Email</th>
-                                    <th className="font-medium py-3.5 px-4">Source</th>
+                                    <th className="font-medium py-3.5 px-4">Source (consent)</th>
                                     <th className="font-medium py-3.5 px-4">Status</th>
                                     <th className="font-medium py-3.5 px-6 text-right">Added</th>
                                 </tr>
@@ -282,7 +293,10 @@ export default function EmailListDetailPage() {
                                 {entries.map(entry => (
                                     <tr key={entry.id} className="group border-b border-border last:border-0 hover:bg-[#FAF6F3]/60 transition-colors">
                                         <td className="py-3.5 px-6 font-medium">{entry.email}</td>
-                                        <td className="py-3.5 px-4 text-muted">{sourceLabel(entry.source)}</td>
+                                        <td className="py-3.5 px-4 text-muted" title={sourceBasis(entry.source)}>
+                                            {sourceLabel(entry.source)}
+                                            {sourceBasis(entry.source) && <span className="block text-[11px] opacity-80">{sourceBasis(entry.source)}</span>}
+                                        </td>
                                         <td className="py-3.5 px-4">
                                             {entry.unsubscribed_at ? (
                                                 <span className="text-xs font-semibold text-muted bg-border px-2.5 py-1 rounded-full">Unsubscribed</span>
