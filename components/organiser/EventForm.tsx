@@ -377,6 +377,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         return () => window.removeEventListener('beforeunload', warn)
     }, [bannerUnsaved, dirty])
 
+    // DEV-43 (recheck 9 Dec): beforeunload only covers closing/refreshing the tab. Leaving through
+    // the app's own menu or links is client-side navigation, so ask before following any in-app
+    // link while there are unsaved changes.
+    useEffect(() => {
+        if (!bannerUnsaved && !dirty) return
+        const onClick = (e: MouseEvent) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+            if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+            let url: URL
+            try { url = new URL(a.href, window.location.href) } catch { return }
+            if (url.origin !== window.location.origin) return
+            if (url.pathname === window.location.pathname && url.search === window.location.search) return
+            if (!window.confirm('You have unsaved changes on this event. Leave without saving?')) {
+                e.preventDefault()
+                e.stopPropagation()
+            }
+        }
+        document.addEventListener('click', onClick, true)
+        return () => document.removeEventListener('click', onClick, true)
+    }, [bannerUnsaved, dirty])
+
     // Validation messages sit at the bottom of a long form; bring them into view when they appear.
     useEffect(() => {
         if (errors.length) errorsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
