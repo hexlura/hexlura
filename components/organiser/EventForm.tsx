@@ -115,6 +115,11 @@ function toSlug(title: string) {
         .replace(/^-|-$/g, '')
 }
 
+function isGeneratedSlug(slug: string, title: string) {
+    const base = toSlug(title)
+    return slug === base || (!!base && slug.startsWith(base + '-')) || /-copy(-|$)/.test(slug)
+}
+
 function priceToPence(str: string) {
     const n = parseFloat(str)
     return isNaN(n) ? 0 : Math.round(n * 100)
@@ -310,7 +315,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     // DEV-17: on a draft that's being edited (e.g. a duplicated "… (Copy)"), the link follows a
     // title change too, until the organiser types their own slug. Published events keep their
     // slug (slugLocked), so links already shared never change.
-    const slugTouchedRef = useRef(false)
+    // Starts "touched" when the saved slug looks hand-picked, so editing the title never
+    // overwrites a link the organiser chose. Slugs we generate (the title's slug, that plus
+    // a collision suffix, or an old "-copy-" duplicate slug) still follow the title.
+    const slugTouchedRef = useRef(!!event?.slug && !isGeneratedSlug(event.slug, event.title || ''))
     const lastTitleRef = useRef(title)
     useEffect(() => {
         if (lastTitleRef.current === title) return
