@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { validateImageFile, prepareImage, storagePathFromUrl, friendlyUploadError } from '@/lib/compress-image'
-import { isPlausibleUrl } from '@/lib/validate-url'
+import { isPlausibleUrl, normaliseSocialLink } from '@/lib/validate-url'
 import type { OrganiserProfile } from '@/types'
 
 // The eight platforms shown in the design. Anything else already stored in social_links (e.g. "website") is preserved.
@@ -245,26 +245,30 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
     }
 
     async function saveSocialLinks() {
+        // DEV-21: each link must be on that platform's own site with a profile path; a bare
+        // @handle is turned into the full link.
+        const cleaned: Record<string, string> = {}
         for (const p of PLATFORMS) {
-            const v = socialInputs[p.key]?.trim()
-            if (v && !isPlausibleUrl(v)) {
-                setErr('social', `Your ${p.label} link doesn’t look valid.`)
+            const v = normaliseSocialLink(p.key, socialInputs[p.key] || '')
+            if (v === null) {
+                setErr('social', `Your ${p.label} link doesn’t look valid. Paste the full link to your ${p.label} page, e.g. ${p.placeholder}`)
                 return
             }
+            cleaned[p.key] = v
         }
+        setSocialInputs(prev => ({ ...prev, ...cleaned }))
         setSocialSaving(true)
         // Keep anything stored under other keys (e.g. "website"); replace the eight platforms from the form
         const preserved = { ...(organiser.social_links || {}) }
         for (const p of PLATFORMS) delete preserved[p.key]
         const linksToSave: Record<string, string> = { ...preserved }
         for (const p of PLATFORMS) {
-            const v = socialInputs[p.key]?.trim()
-            if (v) linksToSave[p.key] = v
+            if (cleaned[p.key]) linksToSave[p.key] = cleaned[p.key]
         }
         const ok = await updateProfile('social', {
             social_links: linksToSave,
-            social_instagram: socialInputs.instagram?.trim() || null,
-            social_facebook: socialInputs.facebook?.trim() || null,
+            social_instagram: cleaned.instagram || null,
+            social_facebook: cleaned.facebook || null,
         })
         if (ok) flash(setSocialSaved)
         setSocialSaving(false)
@@ -542,6 +546,7 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
                         </div>
                     ))}
                 </div>
+                <p className="text-muted text-xs mt-3">We check each link points to the right site, but can’t tell if the page exists. Open your public page after saving to make sure every link works.</p>
                 {errors.social && <p className="text-warm-red text-xs mt-3">{errors.social}</p>}
                 <button type="button" onClick={saveSocialLinks} disabled={socialSaving} className={saveBtn}>
                     {socialSaved ? 'Saved ✓' : socialSaving ? 'Saving...' : 'Save Social Links'}
