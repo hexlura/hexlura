@@ -2,6 +2,10 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { type NotificationRow } from '@/components/notifications/NotificationsInbox'
 import { UserNotificationsInbox } from '@/components/notifications/UserNotificationsInbox'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export const metadata: Metadata = { title: 'Notifications | Hexlura' }
 
 export const dynamic = 'force-dynamic'
 

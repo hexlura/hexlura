@@ -6,6 +6,12 @@ import { aggregateBookingItems, type RawBookingItem } from '@/lib/booking-aggreg
 import { isRefundWindowOpen } from '@/lib/refund-policy'
 import Link from 'next/link'
 import RefundButton from './refund-button'
+import type { Metadata } from 'next'
+
+// DEV-55: tab title for this page (was the site-wide default)
+export function generateMetadata({ params }: { params: { ref: string } }): Metadata {
+    return { title: `Booking ${params.ref} | Hexlura` }
+}
 
 export default async function BookingDetailPage({ params }: { params: { ref: string } }) {
     const supabase = createClient()
