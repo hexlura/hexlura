@@ -106,16 +106,16 @@ export default async function HomePage() {
 
     const upcomingEventsVisible = isSectionVisible(pageControls, HOME_SECTION_KEYS.UPCOMING_EVENTS);
 
-    // DEV-13: the main grid shows only events people can still go to. Ended events are kept on the
-    // page, but in a collapsed "Past events" list under the grid rather than mixed in with them.
-    const events = (upcomingRaw || []) as Event[];
-    const pastEvents = (endedRaw || []) as Event[];
+    // The homepage grid shows upcoming events first, then ended ones (marked "Event ended"), as agreed
+    // with the business while the site has few events. Do not split them (DEV-13 was declined).
+    const upcomingEvents = (upcomingRaw || []) as Event[];
+    const events = [...upcomingEvents, ...((endedRaw || []) as Event[])];
 
     // DEV-12: only show seasonal chips and tiles whose /events search finds at least one event.
     // upcomingRaw is the same set /events searches (published, listed, not yet ended).
-    const seasonChips = season ? season.chips.filter(c => searchMatchesAnyEvent(c.q, events)) : [];
-    const seasonTiles = season ? season.collection.tiles.filter(t => searchMatchesAnyEvent(t.q, events)) : [];
-    const seasonCtaHasEvents = season ? searchMatchesAnyEvent(season.collection.q, events) : false;
+    const seasonChips = season ? season.chips.filter(c => searchMatchesAnyEvent(c.q, upcomingEvents)) : [];
+    const seasonTiles = season ? season.collection.tiles.filter(t => searchMatchesAnyEvent(t.q, upcomingEvents)) : [];
+    const seasonCtaHasEvents = season ? searchMatchesAnyEvent(season.collection.q, upcomingEvents) : false;
     const cities = (citiesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const categories = (categoriesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     // DEV-15 / NEW-2: this strip is about how buyers pay, so it only shows logos of payment
@@ -162,7 +162,7 @@ export default async function HomePage() {
     return (
         <FeeProvider fees={listingFees}>
         <div>
-            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} showBarLink={searchMatchesAnyEvent(SEASONS[homeTheme.season].bar.q, events)} />}
+            {homeTheme && <SeasonTop season={homeTheme.season} particles={homeTheme.particles} showBarLink={searchMatchesAnyEvent(SEASONS[homeTheme.season].bar.q, upcomingEvents)} />}
             {/* ── HERO ── */}
             <section
                 className="relative overflow-hidden pt-32 pb-20 lg:pt-40 lg:pb-28"
@@ -383,7 +383,7 @@ export default async function HomePage() {
 
                     {events.length === 0 ? (
                         <div className="py-12 text-center text-muted bg-card rounded-2xl border border-dashed border-border">
-                            No upcoming events right now. Check back soon!
+                            No events yet. Check back soon!
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
@@ -391,20 +391,6 @@ export default async function HomePage() {
                                 <EventCard key={event.id} event={event} priority={i < 5} sticker={season && i % 3 === 1 ? season.sticker : undefined} />
                             ))}
                         </div>
-                    )}
-
-                    {/* DEV-13: ended events stay on the homepage, collapsed below the upcoming grid */}
-                    {pastEvents.length > 0 && (
-                        <details className="mt-8 group">
-                            <summary className="cursor-pointer select-none font-heading text-lg lg:text-xl tracking-wide text-muted hover:text-text">
-                                PAST EVENTS ({pastEvents.length})
-                            </summary>
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 mt-5">
-                                {pastEvents.map(event => (
-                                    <EventCard key={event.id} event={event} ended />
-                                ))}
-                            </div>
-                        </details>
                     )}
                 </section>
             )}
