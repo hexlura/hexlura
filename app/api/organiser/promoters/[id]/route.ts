@@ -69,13 +69,16 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
             if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
             if (assignment.promoter?.user_id) {
-                void adminClient.from('notifications').insert({
+                // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+                // A failed alert is logged and does not undo the action itself.
+                const { error: promoterRequestApprovedNotifyErr } = await adminClient.from('notifications').insert({
                     user_id: assignment.promoter.user_id,
                     type: 'promoter_request_approved',
                     title: 'Promotion request approved',
                     body: `You can now promote ${assignment.event?.title || 'the event'} at ${body.commission_percent}% commission. Grab your link!`,
                     link: '/promoter/links',
                 })
+                if (promoterRequestApprovedNotifyErr) console.error('Failed to insert promoter_request_approved notification:', promoterRequestApprovedNotifyErr.message)
             }
             return NextResponse.json({ success: true })
         }
@@ -88,13 +91,16 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
         if (assignment.promoter?.user_id) {
-            void adminClient.from('notifications').insert({
+            // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+            // A failed alert is logged and does not undo the action itself.
+            const { error: promoterRequestDeclinedNotifyErr } = await adminClient.from('notifications').insert({
                 user_id: assignment.promoter.user_id,
                 type: 'promoter_request_declined',
                 title: 'Promotion request declined',
                 body: `The organiser declined your request to promote ${assignment.event?.title || 'the event'}.`,
                 link: assignment.event?.slug ? `/events/${assignment.event.slug}` : '/events',
             })
+            if (promoterRequestDeclinedNotifyErr) console.error('Failed to insert promoter_request_declined notification:', promoterRequestDeclinedNotifyErr.message)
         }
         return NextResponse.json({ success: true })
     }

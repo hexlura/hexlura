@@ -41,15 +41,36 @@ export async function POST(req: NextRequest) {
             .eq('id', user.id)
             .single();
 
-        if (orgProfile?.user_id) {
+        // insertError here can only be 23505: a concurrent request made this follow and sends the alert.
+        if (orgProfile?.user_id && !insertError) {
             const followerName = followerProfile?.full_name || 'Someone';
-            void adminClient.from('notifications').insert({
-                user_id: orgProfile.user_id,
-                type: 'new_follower',
-                title: 'New follower',
-                body: `${followerName} started following ${orgProfile.org_name}`,
-                link: `/organiser/analytics`,
-            });
+            const body = `${followerName} started following ${orgProfile.org_name}`;
+            // Follow -> unfollow -> follow again should not alert the organiser every time. Only
+            // possible when the follower has a name: "Someone" could be several different people.
+            let recentSame = 0;
+            if (followerProfile?.full_name) {
+                const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+                const { count } = await adminClient
+                    .from('notifications')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('user_id', orgProfile.user_id)
+                    .eq('type', 'new_follower')
+                    .eq('body', body)
+                    .gte('created_at', since);
+                recentSame = count ?? 0;
+            }
+            if (!recentSame) {
+                // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+                // A failed alert is logged and does not undo the follow itself.
+                const { error: newFollowerNotifyErr } = await adminClient.from('notifications').insert({
+                    user_id: orgProfile.user_id,
+                    type: 'new_follower',
+                    title: 'New follower',
+                    body,
+                    link: `/organiser/analytics`,
+                })
+                if (newFollowerNotifyErr) console.error('Failed to insert new_follower notification:', newFollowerNotifyErr.message)
+            }
         }
     }
 

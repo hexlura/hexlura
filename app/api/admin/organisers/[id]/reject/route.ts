@@ -36,13 +36,16 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     // Notify the applicant
     if (org?.user_id) {
-        void adminClient.from('notifications').insert({
+        // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+        // A failed alert is logged and does not undo the action itself.
+        const { error: applicationRejectedNotifyErr } = await adminClient.from('notifications').insert({
             user_id: org.user_id,
             type: 'application_rejected',
             title: 'Your organiser application was not approved',
             body: reason || 'Unfortunately your application could not be approved at this time. Contact support for more information.',
             link: '/organiser/apply',
         })
+        if (applicationRejectedNotifyErr) console.error('Failed to insert application_rejected notification:', applicationRejectedNotifyErr.message)
     }
 
     return NextResponse.json({ success: true })

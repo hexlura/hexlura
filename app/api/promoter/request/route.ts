@@ -130,13 +130,16 @@ export async function POST(request: NextRequest) {
 
     // Notify the organiser (best-effort)
     if (event.organiser?.user_id) {
-        void adminClient.from('notifications').insert({
+        // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+        // A failed alert is logged and does not undo the action itself.
+        const { error: promoterRequestNotifyErr } = await adminClient.from('notifications').insert({
             user_id: event.organiser.user_id,
             type: 'promoter_request',
             title: 'New promoter request',
             body: `${displayName} wants to promote ${event.title}`,
             link: '/organiser/promoters',
         })
+        if (promoterRequestNotifyErr) console.error('Failed to insert promoter_request notification:', promoterRequestNotifyErr.message)
     }
 
     return NextResponse.json({ status: 'requested' })

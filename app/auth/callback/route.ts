@@ -98,27 +98,24 @@ export async function GET(request: Request) {
                         .update({ full_name: fullName, avatar_url: avatarUrl })
                         .eq('id', user.id)
 
-                    // Notify admins about new user signup
-                    const adminClient = createAdminClient()
-                    const { data: admins } = await adminClient
-                        .from('profiles')
-                        .select('id')
-                        .eq('role', 'admin')
-                    if (admins?.length) {
-                        await adminClient.from('notifications').insert(
-                            admins.map(admin => ({
-                                user_id: admin.id,
-                                type: 'new_user_signup',
-                                title: 'New user registered',
-                                body: `${fullName || 'A new user'} (${user.email}) just signed up.`,
-                                link: '/admin/users',
-                            }))
-                        )
-                    }
+                    // Email/password sign-ups already got the admin alert and welcome email when they
+                    // submitted the sign-up form (app/auth/actions.ts). Their confirmation link also lands
+                    // here, often within the 60s window, so only Google (OAuth) sign-ups are handled here;
+                    // otherwise admins would get the alert twice and the user two welcome emails.
+                    const isEmailSignup = user.app_metadata?.provider === 'email'
+                    if (!isEmailSignup) {
+                        // Notify admins about new user signup
+                        await notifyAdmins({
+                            type: 'new_user_signup',
+                            title: 'New user registered',
+                            body: `${fullName || 'A new user'} (${user.email}) just signed up.`,
+                            link: '/admin/users',
+                        })
 
-                    // Await so serverless runtime doesn't tear down the response before Resend completes
-                    if (user.email) {
-                        await sendUserWelcomeEmail({ to: user.email, fullName: fullName || 'there' })
+                        // Await so serverless runtime doesn't tear down the response before Resend completes
+                        if (user.email) {
+                            await sendUserWelcomeEmail({ to: user.email, fullName: fullName || 'there' })
+                        }
                     }
 
                     // Combined organiser-signup page stashed organiser details in
