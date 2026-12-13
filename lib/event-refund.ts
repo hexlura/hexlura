@@ -64,13 +64,16 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
         if (flipped && flipped.length > 0) await reversePromoterEarningsForBooking(booking.id)
 
         if (booking.user_id) {
-            void adminClient.from('notifications').insert({
+            // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+            // A failed alert is logged and does not undo the action itself.
+            const { error: eventCancelledNotifyErr } = await adminClient.from('notifications').insert({
                 user_id: booking.user_id,
                 type: 'event_cancelled',
                 title: 'Event cancelled',
                 body: `${event?.title ?? 'An event'} has been cancelled. If you paid, a full refund is on its way.`,
                 link: '/bookings',
             })
+            if (eventCancelledNotifyErr) console.error('Failed to insert event_cancelled notification:', eventCancelledNotifyErr.message)
         }
 
         refundedCount++

@@ -9,6 +9,7 @@ import PayoutFailedAdmin from '@/emails/payout-failed-admin'
 import { sendOrganiserIdentityVerifiedEmail } from '@/lib/email'
 import { processPaymentIntentSucceeded } from '@/lib/process-payment-success'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
+import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 import { refundPayment } from '@/lib/stripe-refund'
 import { syncRefundedCharge } from '@/lib/sync-stripe-refund'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
@@ -741,13 +742,21 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
                 .single()
 
             if (orgProfile) {
-                void supabase.from('notifications').insert({
-                    user_id: orgProfile.user_id,
-                    type: 'new_booking',
-                    title: 'New booking received',
-                    body: `New booking for ${eventData.title}. Ref: ${booking.booking_ref}`,
-                    link: `/organiser/events/${eventId}/attendees`,
-                })
+                // Awaited: a Supabase query is only sent when awaited/then'd, so the old
+                // `void supabase.from(...).insert()` never reached the database. Same switch check
+                // as the main payment path (lib/process-payment-success.ts). A failed alert is
+                // logged and never affects the booking or the webhook response.
+                const prefs = await getOrganiserNotificationPrefs(supabase, eventData.organiser_id)
+                if (prefs.new_booking) {
+                    const { error: notifyErr } = await supabase.from('notifications').insert({
+                        user_id: orgProfile.user_id,
+                        type: 'new_booking',
+                        title: 'New booking received',
+                        body: `New booking for ${eventData.title}. Ref: ${booking.booking_ref}`,
+                        link: `/organiser/events/${eventId}/attendees`,
+                    })
+                    if (notifyErr) console.error('Failed to insert organiser new_booking notification (checkout session):', notifyErr.message)
+                }
 
                 const { data: organiserUser } = await supabase
                     .from('profiles')

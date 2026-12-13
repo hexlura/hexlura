@@ -136,13 +136,16 @@ export async function POST(request: NextRequest) {
         const eventTitle = bookingData?.event?.title || 'your event'
 
         if (buyerUserId) {
-            void adminClient.from('notifications').insert({
+            // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+            // A failed alert is logged and does not undo the action itself.
+            const { error: refundRejectedNotifyErr } = await adminClient.from('notifications').insert({
                 user_id: buyerUserId,
                 type: 'refund_rejected',
                 title: 'Refund request not approved',
                 body: `Your refund request for ${eventTitle} was not approved by the organiser. Contact support if you have questions.`,
                 link: '/bookings',
             })
+            if (refundRejectedNotifyErr) console.error('Failed to insert refund_rejected notification:', refundRejectedNotifyErr.message)
 
             void (async () => {
                 try {

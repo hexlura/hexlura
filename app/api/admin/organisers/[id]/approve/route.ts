@@ -36,13 +36,16 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
 
     // Notify the applicant
     if (orgProfile?.user_id) {
-        void adminClient.from('notifications').insert({
+        // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.
+        // A failed alert is logged and does not undo the action itself.
+        const { error: applicationApprovedNotifyErr } = await adminClient.from('notifications').insert({
             user_id: orgProfile.user_id,
             type: 'application_approved',
             title: 'Your organiser application was approved!',
             body: 'Congratulations! You can now create and publish events on Hexlura.',
             link: '/organiser',
         })
+        if (applicationApprovedNotifyErr) console.error('Failed to insert application_approved notification:', applicationApprovedNotifyErr.message)
     }
 
     return NextResponse.json({ success: true })

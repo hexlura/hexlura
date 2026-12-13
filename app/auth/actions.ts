@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { notifyAdmins } from '@/lib/notify-admins'
 import { sendUserWelcomeEmail } from '@/lib/email'
 import { redirect } from 'next/navigation'
 import { safeNextPath } from '@/lib/safe-next'
@@ -95,26 +95,24 @@ export async function signUp(formData: FormData) {
             console.error('Profile creation error:', profileError.message)
         }
 
-        // Notify admins about new user signup
-        const adminClient = createAdminClient()
-        const { data: admins } = await adminClient
-            .from('profiles')
-            .select('id')
-            .eq('role', 'admin')
-        if (admins?.length) {
-            void adminClient.from('notifications').insert(
-                admins.map(admin => ({
-                    user_id: admin.id,
-                    type: 'new_user_signup',
-                    title: 'New user registered',
-                    body: `${fullName} (${email}) just signed up.`,
-                    link: '/admin/users',
-                }))
-            )
-        }
+        // Supabase returns a user with no identities when this email already has an account
+        // (it hides that the address is taken). That is not a new sign-up: no alert, no welcome email.
+        const isNewAccount = (data.user.identities?.length ?? 0) > 0
+        if (isNewAccount) {
+            // Notify admins about new user signup. Awaited: the old `void adminClient...insert()` was
+            // never sent, so email sign-ups never reached the admin alerts (only Google ones did).
+            // notifyAdmins logs failures and never throws, so sign-up carries on either way.
+            await notifyAdmins({
+                type: 'new_user_signup',
+                title: 'New user registered',
+                body: `${fullName} (${email}) just signed up.`,
+                link: '/admin/users',
+            })
 
-        // Send welcome email (best-effort, runs alongside Supabase verification email)
-        void sendUserWelcomeEmail({ to: email, fullName })
+            // Welcome email (best-effort, runs alongside Supabase verification email). Awaited so the
+            // server doesn't stop before Resend finishes; it logs its own errors and never throws.
+            await sendUserWelcomeEmail({ to: email, fullName })
+        }
     }
 
     const verifyUrl = safeNext
