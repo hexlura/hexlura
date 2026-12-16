@@ -5,6 +5,10 @@ import { ApplyForm } from './apply-form'
 import { getLatestLegalDocument } from '@/lib/legal'
 import { TERMS_VERSION } from '@/lib/terms'
 import { FocusShell, focusLinkClass } from '@/components/layout/FocusShell'
+import type { Metadata } from 'next'
+
+// DEV-55: own tab title instead of the site-wide 'Hexlura | Discover Events'.
+export const metadata: Metadata = { title: 'Become an organiser | Hexlura' }
 
 export default async function OrganiserApplyPage() {
     const supabase = createClient()
