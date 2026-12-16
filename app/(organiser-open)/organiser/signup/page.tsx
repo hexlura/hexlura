@@ -4,6 +4,10 @@ import Link from 'next/link'
 import { OrganiserSignupForm } from './organiser-signup-form'
 import { getLatestLegalDocument } from '@/lib/legal'
 import { TERMS_VERSION } from '@/lib/terms'
+import type { Metadata } from 'next'
+
+// DEV-55: own tab title instead of the site-wide 'Hexlura | Discover Events'.
+export const metadata: Metadata = { title: 'Organiser sign up | Hexlura' }
 
 export default async function OrganiserSignupPage() {
     const supabase = createClient()

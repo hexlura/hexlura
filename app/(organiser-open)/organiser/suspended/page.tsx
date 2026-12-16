@@ -1,6 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { FocusShell } from '@/components/layout/FocusShell'
+import type { Metadata } from 'next'
+
+// DEV-55: own tab title instead of the site-wide 'Hexlura | Discover Events'.
+export const metadata: Metadata = { title: 'Account suspended | Hexlura Organiser' }
 
 export default async function OrganiserSuspendedPage() {
     const supabase = createClient()

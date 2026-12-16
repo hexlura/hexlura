@@ -4,6 +4,10 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { getLatestLegalDocument } from '@/lib/legal'
 import { sanitizeRichText } from '@/lib/sanitize-html'
 import { TermsUpdateClient } from './terms-update-client'
+import type { Metadata } from 'next'
+
+// DEV-55: own tab title instead of the site-wide 'Hexlura | Discover Events'.
+export const metadata: Metadata = { title: 'Updated terms | Hexlura Organiser' }
 
 export const dynamic = 'force-dynamic'
 

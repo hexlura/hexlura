@@ -5,6 +5,10 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { resolveDoorStaffContext } from '@/lib/checkin/authorize'
+import type { Metadata } from 'next'
+
+// DEV-55: own tab title instead of the site-wide 'Hexlura | Discover Events'.
+export const metadata: Metadata = { title: 'Check-in | Hexlura' }
 
 function formatTime(iso: string) {
     return new Intl.DateTimeFormat('en-GB', {
