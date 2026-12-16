@@ -80,8 +80,8 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         if (freeIds.length) {
             const { error: bookingsErr } = await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', freeIds)
             if (bookingsErr) { console.error('[cancel-event] free bookings not voided:', bookingsErr); voidFailed = true }
-            const { error: itemsErr } = await adminClient.from('booking_items').update({ status: 'cancelled' }).in('booking_id', freeIds)
-            if (itemsErr) { console.error('[cancel-event] free tickets not voided:', itemsErr); voidFailed = true }
+            // booking_items has no status column: a ticket's validity (check-in, PDFs) comes
+            // from its booking's status, so cancelling the booking voids its tickets.
         }
 
         // DEV-59: these inserts were fired with `void`, and a Supabase query only

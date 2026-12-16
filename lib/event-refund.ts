@@ -50,10 +50,10 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
         // failure doesn't stall refunding everyone else.
         // Free bookings (placeholder `free-<uuid>` id, nothing paid): there is nothing to
         // refund, and asking Stripe about the placeholder fails, which used to leave them
-        // Confirmed and raise a false "refund failed" alert. Just cancel them.
+        // Confirmed and raise a false "refund failed" alert. Just cancel them. (Tickets
+        // follow their booking's status; booking_items has no status column.)
         if (isFreeBooking(booking)) {
             await adminClient.from('bookings').update({ status: 'cancelled' }).eq('id', booking.id).eq('status', 'confirmed')
-            await adminClient.from('booking_items').update({ status: 'cancelled' }).eq('booking_id', booking.id)
             if (booking.user_id) {
                 const { error: freeNotifyErr } = await adminClient.from('notifications').insert({
                     user_id: booking.user_id,
@@ -79,7 +79,6 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
         // Conditional: the Stripe refund webhook may already have flipped this booking and reversed
         // its promoter earnings — doing that twice would double a clawback.
         const { data: flipped } = await adminClient.from('bookings').update({ status: 'refunded' }).eq('id', booking.id).neq('status', 'refunded').select('id')
-        await adminClient.from('booking_items').update({ status: 'cancelled' }).eq('booking_id', booking.id)
         if (flipped && flipped.length > 0) await reversePromoterEarningsForBooking(booking.id)
 
         if (booking.user_id) {
