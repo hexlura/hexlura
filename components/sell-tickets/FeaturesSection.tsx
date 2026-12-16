@@ -39,7 +39,7 @@ const categories: Category[] = [
         features: [
             { icon: '📈', title: 'Real-Time Sales Dashboard', desc: 'Track live gross revenue, net earnings, fee breakdowns, and sales velocity charts.' },
             { icon: '🎟️', title: 'Per-Ticket Breakdown', desc: 'Monitor sales volume, revenue per tier, and capacity remaining in real time.' },
-            { icon: '💳', title: 'Stripe & Klarna BNPL', desc: 'Accept major card payments securely via Stripe Elements alongside Klarna Buy-Now-Pay-Later.' },
+            { icon: '💳', title: 'Secure Card Payments', desc: 'Accept major cards, Apple Pay and Google Pay securely through Stripe.' },
             { icon: '📅', title: 'Flexible Payout Options', desc: 'Receive payouts via Stripe Connect or direct bank transfers with complete withdrawal logs.' },
             { icon: '🗂️', title: '100% Data Ownership & Exports', desc: 'Export full attendee contact lists, sales ledgers, and financial reports in CSV format with one click.' },
             { icon: '🧾', title: 'Automated PDF Invoices', desc: 'Auto-generate downloadable HTML and PDF financial invoices for every transaction.' },

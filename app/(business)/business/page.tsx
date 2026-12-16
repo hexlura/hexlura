@@ -2,6 +2,7 @@ import { getStaticPageMetadata } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 import BusinessClient from './business-client'
+import { onlyOfferedPaymentLogos } from '@/lib/payment-brands'
 
 export async function generateMetadata(): Promise<Metadata> {
     return getStaticPageMetadata('/business')
@@ -40,10 +41,8 @@ export default async function BusinessPage() {
         .eq('is_active', true)
         .order('display_order', { ascending: true })
 
-    const partners = (partnersRaw || []).filter((p) => !!p.image_url) as Array<{
-        name: string
-        image_url: string
-    }>
+    // NEW-7: same rule as the homepage, only payment methods checkout offers (no Meta, Klarna, Onelink)
+    const partners = onlyOfferedPaymentLogos(partnersRaw)
 
     return (
         <BusinessClient
