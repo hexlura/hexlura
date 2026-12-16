@@ -86,14 +86,9 @@ export async function signUp(formData: FormData) {
     }
 
     if (data.user) {
-        const { error: profileError } = await supabase.from('profiles').upsert({
-            id: data.user.id,
-            full_name: fullName,
-            role: 'user',
-        })
-        if (profileError) {
-            console.error('Profile creation error:', profileError.message)
-        }
+        // The profiles row is created by the on_auth_user_created trigger (handle_new_user) from
+        // user_metadata.full_name. An app-side upsert here always failed RLS (no session until the
+        // email is verified) and only filled the logs with "Profile creation error".
 
         // Supabase returns a user with no identities when this email already has an account
         // (it hides that the address is taken). That is not a new sign-up: no alert, no welcome email.

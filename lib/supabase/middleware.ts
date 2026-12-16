@@ -1,8 +1,21 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { type NextRequest, NextResponse } from 'next/server'
+import { brokenSessionCookieNames } from './session-cookie-guard'
 
 export async function updateSession(request: NextRequest) {
+    // A session cookie that doesn't decode to a session object makes supabase-js throw and log the
+    // whole cookie (tokens included). Hide it from Supabase and expire it on whatever we return.
+    const brokenCookies = brokenSessionCookieNames(request.cookies.getAll())
+    if (brokenCookies.size > 0) {
+        console.warn(`Dropped ${brokenCookies.size} unreadable Supabase session cookie(s)`)
+    }
+    const response = await handleSession(request, brokenCookies)
+    brokenCookies.forEach((name) => response.cookies.set({ name, value: '', maxAge: 0, path: '/' }))
+    return response
+}
+
+async function handleSession(request: NextRequest, brokenCookies: Set<string>): Promise<NextResponse> {
     // Step 1: Create response and Supabase client to refresh session
     let supabaseResponse = NextResponse.next({
         request: { headers: request.headers },
@@ -14,6 +27,7 @@ export async function updateSession(request: NextRequest) {
         {
             cookies: {
                 get(name: string) {
+                    if (brokenCookies.has(name)) return undefined
                     return request.cookies.get(name)?.value
                 },
                 set(name: string, value: string, options: CookieOptions) {

@@ -3,7 +3,6 @@ import { render } from '@react-email/components'
 import BookingConfirmation from '@/emails/booking-confirmation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
-import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import UserWelcome from '@/emails/user-welcome'
 import OrganiserWelcome from '@/emails/organiser-welcome'
 import PromoterWelcome from '@/emails/promoter-welcome'
@@ -97,6 +96,10 @@ export async function sendBookingConfirmationEmail(data: BookingEmailData) {
 
         const descriptors = buildTicketDescriptors((itemRows || []) as unknown as BookingItemRow[], data.bookingRef)
 
+        // Loaded only when a ticket PDF is actually needed. A top-level import pulled @react-pdf/pdfkit into
+        // every page that uses this file (login and sign-up included), where pdfkit's font files are not
+        // bundled, giving "Cannot find module .../pdfkit/js/standard-fonts/Helvetica.cjs" crashes.
+        const { generateTicketPdf } = await import('@/lib/tickets/generateTicketPdf')
         const attachments = await Promise.all(descriptors.map(async (descriptor, i) => {
             const pdfBuffer = await generateTicketPdf({
                 eventName: data.eventName,
