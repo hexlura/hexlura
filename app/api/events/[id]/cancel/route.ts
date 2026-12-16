@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendEventCancelledEmail } from '@/lib/email'
 import { logAuditAction } from '@/lib/audit'
+import { isFreeBooking } from '@/lib/payment-intent'
 
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -71,8 +72,10 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         // (refundAllBookingsForEvent) only act on confirmed bookings, so voiding them here
         // would strand the buyer's money. The buyer's bookings page shows them under
         // Cancelled with an "Event cancelled" badge instead (DEV-59).
+        // Free checkouts carry a `free-<uuid>` placeholder payment id, so "no payment id"
+        // alone missed every one of them and left them Confirmed (DEV-59 / NEW-8).
         const freeIds = bookingList
-            .filter(b => !b.stripe_payment_intent_id && (b.total_pence ?? 0) <= 0)
+            .filter(isFreeBooking)
             .map(b => b.id)
         if (freeIds.length) {
             const { error: bookingsErr } = await adminClient.from('bookings').update({ status: 'cancelled' }).in('id', freeIds)

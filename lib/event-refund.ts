@@ -3,6 +3,7 @@ import { reversePromoterEarningsForBooking } from '@/lib/promoter-earnings'
 import { sendEventCancelledEmail } from '@/lib/email'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { refundPayment } from '@/lib/stripe-refund'
+import { isFreeBooking, isStripePaymentIntent } from '@/lib/payment-intent'
 
 // An event that has already run (or was marked ended). Refunding its buyers
 // would hand back money for a night they attended, so deletion flows must not.
@@ -47,7 +48,25 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
         // voids their tickets for a refund that never happened. Skip this
         // booking (leave it 'confirmed') and keep processing the rest so one
         // failure doesn't stall refunding everyone else.
-        if (booking.stripe_payment_intent_id) {
+        // Free bookings (placeholder `free-<uuid>` id, nothing paid): there is nothing to
+        // refund, and asking Stripe about the placeholder fails, which used to leave them
+        // Confirmed and raise a false "refund failed" alert. Just cancel them.
+        if (isFreeBooking(booking)) {
+            await adminClient.from('bookings').update({ status: 'cancelled' }).eq('id', booking.id).eq('status', 'confirmed')
+            await adminClient.from('booking_items').update({ status: 'cancelled' }).eq('booking_id', booking.id)
+            if (booking.user_id) {
+                const { error: freeNotifyErr } = await adminClient.from('notifications').insert({
+                    user_id: booking.user_id,
+                    type: 'event_cancelled',
+                    title: 'Event cancelled',
+                    body: `${event?.title ?? 'An event'} has been cancelled. Your free tickets are no longer valid.`,
+                    link: '/bookings',
+                })
+                if (freeNotifyErr) console.error('Failed to insert event_cancelled notification:', freeNotifyErr.message)
+            }
+            continue
+        }
+        if (isStripePaymentIntent(booking.stripe_payment_intent_id)) {
             try {
                 // Full refund; also takes the organiser's share back on destination charges.
                 await refundPayment({ paymentIntentId: booking.stripe_payment_intent_id, bookingRef: booking.booking_ref })
