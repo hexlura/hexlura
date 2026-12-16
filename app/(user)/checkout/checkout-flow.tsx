@@ -16,7 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function CheckoutFlow() {
     const searchParams = useSearchParams()
     const router = useRouter()
-    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived } = useCheckout()
+    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived, feesReady } = useCheckout()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     // Shown when the visitor has no session at all — choose to continue as guest
@@ -230,7 +230,9 @@ export default function CheckoutFlow() {
         EMAIL_RE.test(state.attendeeDetails.email)
     )
 
-    if (loading) {
+    // DEV-25: keep the spinner until this event's fees are known, so the buyer never
+    // sees a wrong total that then changes.
+    if (loading || (state.eventId && !feesReady)) {
         return (
             <div className="max-w-3xl mx-auto py-12 text-center">
                 <div className="animate-spin h-8 w-8 border-2 border-accent border-t-transparent rounded-full mx-auto" />

@@ -64,6 +64,8 @@ interface CheckoutContextType {
     totalPence: number
     /** True when a promo code covers the whole ticket subtotal: the order is free and no fees are charged */
     feesWaived: boolean
+    /** False until this event's fee settings have loaded; totals must not be shown before then (DEV-25) */
+    feesReady: boolean
 }
 
 const CheckoutContext = createContext<CheckoutContextType | null>(null)
@@ -86,7 +88,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
         step: 1,
     })
 
-    const feeConfig = useFeeConfig(state.eventId || undefined)
+    const { config: feeConfig, ready: feesReady } = useFeeConfig(state.eventId || undefined)
 
     const ticketSubtotalPence = state.items.reduce(
         (sum, item) => sum + item.price_pence * item.quantity,
@@ -138,6 +140,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
                 processingFeePence,
                 totalPence,
                 feesWaived,
+                feesReady,
             }}
         >
             {children}
