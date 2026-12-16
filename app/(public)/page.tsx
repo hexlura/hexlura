@@ -1,4 +1,5 @@
 import React from 'react';
+import { onlyOfferedPaymentLogos } from '@/lib/payment-brands';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/server';
@@ -118,13 +119,8 @@ export default async function HomePage() {
     const seasonCtaHasEvents = season ? searchMatchesAnyEvent(season.collection.q, upcomingEvents) : false;
     const cities = (citiesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
     const categories = (categoriesRaw || []) as Array<{ id: string; name: string; slug: string; image_url: string | null }>;
-    // DEV-15 / NEW-2: this strip is about how buyers pay, so it only shows logos of payment
-    // methods checkout actually offers (card via Stripe, Apple Pay, Google Pay). Other admin
-    // partner logos (e.g. Meta, Klarna) are left out: they are not organisers and Klarna is
-    // not offered at checkout.
-    const OFFERED_PAYMENT_BRANDS = ['stripe', 'visa', 'mastercard', 'applepay', 'googlepay'];
-    const partners = ((partnersRaw || []) as Array<{ name: string | null; image_url: string | null }>)
-        .filter(p => !!p.image_url && OFFERED_PAYMENT_BRANDS.some(b => (p.name || '').toLowerCase().replace(/[^a-z]/g, '').includes(b))) as Array<{ name: string; image_url: string }>;
+    // DEV-15 / NEW-2: only logos of payment methods checkout really offers (see lib/payment-brands).
+    const partners = onlyOfferedPaymentLogos(partnersRaw as Array<{ name: string | null; image_url: string | null }> | null);
 
     type FeaturedRaw = FeaturedEvent & { organiser_id: string; ticket_types: { price_pence: number }[] };
     const featuredEvents: FeaturedEvent[] = ((featuredRaw || []) as unknown as FeaturedRaw[]).map(e => ({
