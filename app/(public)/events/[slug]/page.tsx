@@ -26,13 +26,22 @@ function escapeIlike(value: string): string {
     return value.replace(/[\\%_]/g, m => '\\' + m);
 }
 
+// Finds an event by its link. An exact match wins; otherwise the lookup is
+// case-insensitive (DEV-17). Two events can have links that differ only in case
+// ("Devasabhathalam" and "devasabhathalam"): a bare case-insensitive `.single()`
+// matched both, errored, and 404'd both pages (NEW-9).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function findEventBySlug(supabase: any, slug: string, columns: string) {
+    const exact = await supabase.from('events').select(columns).eq('slug', slug).limit(1)
+    if (exact.data?.length) return exact.data[0]
+    const loose = await supabase.from('events').select(columns).ilike('slug', escapeIlike(slug)).limit(2)
+    // Only a single case-insensitive match is safe to show; with two we can't tell which was meant.
+    return loose.data?.length === 1 ? loose.data[0] : null
+}
+
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
     const supabase = createClient();
-    const { data: event } = await supabase
-        .from('events')
-        .select('title, description, banner_url, venue_name, start_at, is_unlisted')
-        .ilike('slug', escapeIlike(params.slug))
-        .single();
+    const event = await findEventBySlug(supabase, params.slug, 'title, description, banner_url, venue_name, start_at, is_unlisted');
 
     if (!event) return { title: 'Event Not Found' };
 
@@ -70,16 +79,12 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
     const slug = params.slug;
 
     // Round 1 — event + auth in parallel (no dependency between them)
-    const [{ data: eventData, error }, { data: { user } }] = await Promise.all([
-        supabase
-            .from('events')
-            .select('*, ticket_types(*), reviews(*, user:profiles(full_name, avatar_url))')
-            .ilike('slug', escapeIlike(slug))
-            .single(),
+    const [eventData, { data: { user } }] = await Promise.all([
+        findEventBySlug(supabase, slug, '*, ticket_types(*), reviews(*, user:profiles(full_name, avatar_url))'),
         supabase.auth.getUser(),
     ]);
 
-    if (error || !eventData) {
+    if (!eventData) {
         // Slug may have been changed since this URL was last shared — check
         // whether it matches a previous slug before giving up with a 404.
         const { data: historyRow } = await serviceClient
