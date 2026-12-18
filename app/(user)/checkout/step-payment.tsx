@@ -30,7 +30,9 @@ function getStripePromise(connectedAccountId: string | null) {
 function PaymentForm() {
     const stripe = useStripe()
     const elements = useElements()
-    const { totalPence, state } = useCheckout()
+    const { totalPence: estimatedTotalPence, state } = useCheckout()
+    // The amount Stripe will actually charge (see CheckoutState.chargedTotalPence)
+    const totalPence = state.chargedTotalPence ?? estimatedTotalPence
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
     const [agreed, setAgreed] = useState(false)
@@ -124,7 +126,11 @@ function cartKeyFor(state: { eventId: string; items: { ticket_type_id: string; q
 }
 
 export default function StepPayment() {
-    const { state, setPaymentInfo, totalPence, bookingFeePence, processingFeePence } = useCheckout()
+    const { state, setPaymentInfo, totalPence: estimatedTotalPence, bookingFeePence, processingFeePence } = useCheckout()
+    // Show what the server will actually charge once the PaymentIntent exists
+    const totalPence = state.chargedTotalPence ?? estimatedTotalPence
+    const feePence = state.chargedFeePence ?? bookingFeePence + processingFeePence
+    const totalChanged = state.chargedTotalPence !== null && state.chargedTotalPence !== estimatedTotalPence
     const [loading, setLoading] = useState(!(state.clientSecret && state.paymentIntentCartKey === cartKeyFor(state)))
     const [error, setError] = useState('')
 
@@ -175,7 +181,10 @@ export default function StepPayment() {
                     return
                 }
 
-                setPaymentInfo(data.client_secret, data.payment_intent_id, data.connected_account_id || null, cartKeyFor(state))
+                const charged = typeof data.amount_pence === 'number' && typeof data.fee_pence === 'number'
+                    ? { totalPence: data.amount_pence as number, feePence: data.fee_pence as number }
+                    : null
+                setPaymentInfo(data.client_secret, data.payment_intent_id, data.connected_account_id || null, cartKeyFor(state), charged)
             } catch {
                 setError('Network error. Please try again.')
             }
@@ -215,8 +224,13 @@ export default function StepPayment() {
                         <span>Total</span>
                         <span className="font-heading text-xl">{formatPence(totalPence)}</span>
                     </div>
-                    {bookingFeePence + processingFeePence > 0 && (
-                        <p className="text-xs text-muted text-right">incl. {formatPence(bookingFeePence + processingFeePence)} fee</p>
+                    {feePence > 0 && (
+                        <p className="text-xs text-muted text-right">incl. {formatPence(feePence)} fee</p>
+                    )}
+                    {totalChanged && (
+                        <p className="text-xs text-warm-amberText text-right">
+                            Your total was updated to the current price. This is the amount you&apos;ll pay.
+                        </p>
                     )}
                 </div>
 

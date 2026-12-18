@@ -37,7 +37,7 @@ Two separate fees, both platform revenue:
 `platform_settings` can't be read. The real values are live in the DB and admin-editable.
 Read them with `getFeeConfig()` (`lib/fees.ts`) or query `platform_settings` — don't hardcode.
 
-Per-organiser exemptions: `organiser_profiles.booking_fee_exempt` / `.processing_fee_exempt`.
+Per-organiser fees (admin, `/admin/organisers/[id]`): each fee is Standard, waived (`organiser_profiles.booking_fee_exempt` / `.processing_fee_exempt`) or custom (`organiser_fee_overrides`, migration 096). Waived beats custom beats platform default; always resolve with `resolveFeeConfig()` / `getOrganiserFeeRules()` in `lib/fees.ts`, never by hand.
 
 **Fee visibility rule:** the platform fee is deliberately **hidden from organisers**. Organiser-facing
 pages show ticket revenue only, never the fee or the buyer's gross total (they'd otherwise derive the

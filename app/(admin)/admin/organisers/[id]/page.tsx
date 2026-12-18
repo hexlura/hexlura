@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect, notFound } from 'next/navigation'
 import { OrganiserDetailClient } from './organiser-detail-client'
 import { bankHold } from '@/lib/bank-change-guard'
+import { getFeeConfig, getOrganiserFeeRules, type OrganiserFeeRules } from '@/lib/fees'
 
 export default async function AdminOrganiserDetailPage({ params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -58,5 +59,14 @@ export default async function AdminOrganiserDetailPage({ params }: { params: { i
         ? { ...raw, bank_account_name: null, bank_sort_code: null, bank_account_number: null, bank_hold_until: hold.releasesAt }
         : raw
 
-    return <OrganiserDetailClient organiser={view} bankChanges={bankChanges} />
+    // Fees: the platform defaults plus this organiser's own waivers / custom fee
+    const platformFees = await getFeeConfig()
+    let feeRules: OrganiserFeeRules | null = null
+    try {
+        feeRules = await getOrganiserFeeRules(params.id, adminClient)
+    } catch (err) {
+        console.error('Organiser fee rules load failed:', err)
+    }
+
+    return <OrganiserDetailClient organiser={view} bankChanges={bankChanges} platformFees={platformFees} feeRules={feeRules} />
 }

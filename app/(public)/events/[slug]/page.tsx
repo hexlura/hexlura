@@ -15,7 +15,7 @@ import OrganiserBadge from '@/components/organisers/OrganiserBadge';
 
 import type { Metadata } from 'next';
 import { getDynamicPageMetadata } from '@/lib/seo';
-import { getFeeConfig } from '@/lib/fees';
+import { getFeeConfig, getOrganiserFeeRules, resolveFeeConfig } from '@/lib/fees';
 import { formatVenueAddress } from '@/lib/format-address';
 
 export const revalidate = 120;
@@ -215,13 +215,22 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         return `${date}, ${time}`;
     }
 
-    // Buyer-facing prices include the booking fee, unless this organiser is exempt (same rule as checkout)
+    // Buyer-facing prices include this organiser's fees — default, waived or admin-set custom —
+    // worked out by the same rule checkout charges by (lib/fees.ts resolveFeeConfig).
     const liveFeeConfig = await getFeeConfig();
-    const bookingFeeConfig = {
-        ...liveFeeConfig,
-        ...(organiser?.booking_fee_exempt ? { percent: 0, minPence: 0, maxPence: 0 } : {}),
-        ...(organiser?.processing_fee_exempt ? { processingFeePence: 0 } : {}),
-    };
+    let bookingFeeConfig = resolveFeeConfig(liveFeeConfig, {
+        bookingFeeExempt: !!organiser?.booking_fee_exempt,
+        processingFeeExempt: !!organiser?.processing_fee_exempt,
+        override: null,
+    });
+    if (event.organiser_id) {
+        try {
+            bookingFeeConfig = resolveFeeConfig(liveFeeConfig, await getOrganiserFeeRules(event.organiser_id));
+        } catch (err) {
+            // Display only — checkout re-reads the rules and shows the exact amount before payment.
+            console.error('Event page: organiser fee rules read failed:', err);
+        }
+    }
 
     const policyMap: Record<string, { label: string; cls: string }> = {
         'No refunds': { label: 'No Refunds', cls: 'border-warm-red text-warm-red' },

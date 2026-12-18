@@ -5,6 +5,7 @@ import { getStripe } from '@/lib/stripe'
 import type Stripe from 'stripe'
 import { redirect, notFound } from 'next/navigation'
 import { DashboardClient } from './dashboard-client'
+import { describeOrganiserFees, getOrganiserFeeRules } from '@/lib/fees'
 
 // Stripe's own processing fee isn't stored in our DB, so the real net-profit figure needs a
 // live lookup per payment intent. Fetched with bounded concurrency; a failed lookup is logged
@@ -152,9 +153,17 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
         profiles: { full_name: string | null; email: string | null } | null
     }
 
+    const feeSummary = describeOrganiserFees(
+        await getOrganiserFeeRules(params.id, adminClient).catch(err => {
+            console.error('Organiser fee rules load failed:', err)
+            return null
+        }),
+    )
+
     return (
         <DashboardClient
             organiser={organiser as unknown as OrganiserDetail}
+            feeSummary={feeSummary}
             events={(events || []) as { id: string; title: string; slug: string; status: string; start_at: string; end_at: string | null; venue_name: string | null }[]}
             bookings={bookings}
             payouts={(payoutsData || []) as unknown as { id: string; event_id: string | null; gross_pence: number | null; fee_pence: number | null; net_pence: number | null; status: string; requested_at: string | null; paid_at: string | null; reference: string | null; created_at: string; event: { title?: string } | null }[]}

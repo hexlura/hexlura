@@ -2,7 +2,7 @@ import { NextResponse, NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStripe } from '@/lib/stripe'
-import { calculateBookingFee, getFeeConfig } from '@/lib/fees'
+import { calculateBookingFee, getFeeConfig, getOrganiserFeeRules, resolveFeeConfig, hasCustomBookingFee, hasCustomProcessingFee } from '@/lib/fees'
 import { sendBookingConfirmationEmail } from '@/lib/email'
 import { getPromoterByReferralCode } from '@/lib/promoter-access'
 import { randomUUID } from 'crypto'
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     // Fetch organiser Connect fields via admin client — anon RLS blocks the join
     const { data: orgConnectData } = await adminClient
         .from('organiser_profiles')
-        .select('stripe_account_id, stripe_connect_allowed, stripe_charges_enabled, booking_fee_exempt, processing_fee_exempt')
+        .select('stripe_account_id, stripe_connect_allowed, stripe_charges_enabled')
         .eq('id', event.organiser_id)
         .single()
 
@@ -111,17 +111,30 @@ export async function POST(request: NextRequest) {
         orgConnectData?.stripe_charges_enabled
     )
     const organiserStripeAccountId = orgConnectData?.stripe_account_id || null
-    // Independent of Connect status — works for bank-transfer organisers too.
-    const bookingFeeExempt = !!orgConnectData?.booking_fee_exempt
-    const processingFeeExempt = !!orgConnectData?.processing_fee_exempt
+    // This organiser's fee rules: waivers and any admin-set custom fee. Independent of Connect
+    // status — works for bank-transfer organisers too. A failed read stops checkout rather than
+    // charging a fee that might not be this organiser's.
+    let feeRules: Awaited<ReturnType<typeof getOrganiserFeeRules>>
+    try {
+        feeRules = await getOrganiserFeeRules(event.organiser_id, adminClient)
+    } catch (err) {
+        console.error('Checkout: organiser fee rules read failed:', err)
+        return NextResponse.json({ error: 'Could not prepare your order. Please try again.' }, { status: 503 })
+    }
+    const bookingFeeExempt = feeRules.bookingFeeExempt
+    const processingFeeExempt = feeRules.processingFeeExempt
 
     // Stop sales after event ends
     if (event.end_at && new Date() > new Date(event.end_at)) {
         return NextResponse.json({ error: 'This event has ended. Tickets are no longer available.' }, { status: 400 })
     }
 
-    // Load fee config from platform_settings
-    const feeConfig = await getFeeConfig()
+    // Platform fees from platform_settings, then this organiser's waivers / custom fee on top
+    // (lib/fees.ts resolveFeeConfig — the same rule the event page and checkout summary use).
+    const feeConfig = resolveFeeConfig(await getFeeConfig(), feeRules)
+    const usesCustomFee =
+        (!bookingFeeExempt && hasCustomBookingFee(feeRules.override)) ||
+        (!processingFeeExempt && hasCustomProcessingFee(feeRules.override))
 
     // Verify ticket types and calculate prices server-side
     let ticketSubtotalPence = 0
@@ -599,6 +612,11 @@ export async function POST(request: NextRequest) {
                 charge_type: chargeType,
                 booking_fee_exempt: bookingFeeExempt ? 'true' : 'false',
                 processing_fee_exempt: processingFeeExempt ? 'true' : 'false',
+                // Which fee rules priced this order: 'standard', or this organiser's admin-set
+                // custom fee (percent / min-max per ticket / order fee) — for audits and support.
+                fee_profile: usesCustomFee
+                    ? `custom:${feeConfig.percent}%/${feeConfig.minPence}-${feeConfig.maxPence}p/${feeConfig.processingFeePence}p`
+                    : 'standard',
                 ticket_subtotal_pence: String(ticketSubtotalPence),
                 booking_fee_pence: String(totalBookingFeePence),
                 order_processing_fee_pence: String(orderProcessingFeePence),
@@ -640,5 +658,8 @@ export async function POST(request: NextRequest) {
         client_secret: paymentIntent.client_secret,
         payment_intent_id: paymentIntent.id,
         connected_account_id: useDirectCharge ? organiserStripeAccountId : null,
+        // The exact amount Stripe was asked to charge, so checkout shows that and never an estimate
+        amount_pence: totalPence,
+        fee_pence: totalBookingFeePence + orderProcessingFeePence,
     })
 }

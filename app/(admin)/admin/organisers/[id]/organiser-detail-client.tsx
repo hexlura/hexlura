@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import type { FeeConfig, OrganiserFeeRules } from '@/lib/fees'
+import { FeeSettingsCard } from './fee-settings-card'
 
 type IdentityStatus = 'processing' | 'verified' | 'requires_input' | 'canceled' | null
 
@@ -29,7 +31,12 @@ function fmt(d: string) {
     return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: OrganiserDetail; bankChanges: BankChange[] }) {
+export function OrganiserDetailClient({ organiser, bankChanges, platformFees, feeRules }: {
+    organiser: OrganiserDetail
+    bankChanges: BankChange[]
+    platformFees: FeeConfig
+    feeRules: OrganiserFeeRules | null
+}) {
     const router = useRouter()
     const [editingBank, setEditingBank] = useState(false)
     const [bankName, setBankName] = useState(organiser.bank_account_name ?? '')
@@ -39,10 +46,7 @@ export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: O
     const [bankSaving, setBankSaving] = useState(false)
     const [bankError, setBankError] = useState<string | null>(null)
     const [allowed, setAllowed] = useState(organiser.stripe_connect_allowed)
-    const [bookingFeeExempt, setBookingFeeExempt] = useState(organiser.booking_fee_exempt)
-    const [processingFeeExempt, setProcessingFeeExempt] = useState(organiser.processing_fee_exempt)
     const [saving, setSaving] = useState(false)
-    const [savingField, setSavingField] = useState<string | null>(null)
     const [toastMsg, setToastMsg] = useState<string | null>(null)
 
     function showToast(msg: string) {
@@ -65,26 +69,6 @@ export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: O
             router.refresh()
         } else {
             showToast('Failed to update — try again')
-        }
-    }
-
-    async function handleFeeExemptToggle(field: 'booking_fee_exempt' | 'processing_fee_exempt', current: boolean) {
-        const next = !current
-        setSavingField(field)
-        const res = await fetch(`/api/admin/organisers/${organiser.id}/fee-exempt`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ field, exempt: next }),
-        })
-        setSavingField(null)
-        if (res.ok) {
-            if (field === 'booking_fee_exempt') setBookingFeeExempt(next)
-            else setProcessingFeeExempt(next)
-            showToast(next ? 'Fee waived for this organiser' : 'Fee exemption revoked')
-            router.refresh()
-        } else {
-            const { error } = await res.json().catch(() => ({ error: 'Failed to update — try again' }))
-            showToast(error || 'Failed to update — try again')
         }
     }
 
@@ -115,7 +99,6 @@ export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: O
     }
 
     const connectReady = allowed && organiser.stripe_charges_enabled
-    const bothWaived = bookingFeeExempt && processingFeeExempt
 
     return (
         <div className="max-w-3xl">
@@ -263,54 +246,13 @@ export function OrganiserDetailClient({ organiser, bankChanges }: { organiser: O
                 )}
             </div>
 
-            <div className="bg-card shadow-card rounded-2xl p-6 mt-6">
-                <h2 className="font-heading text-xl text-text mb-2">Fee waivers</h2>
-                <p className="text-xs text-muted mb-4">
-                    Waive the booking fee and/or order processing fee for this organiser&apos;s events — independently,
-                    and available regardless of payout method.
-                    {connectReady
-                        ? bothWaived
-                            ? ' Since both are waived, Stripe’s own processing cost comes out of this organiser’s connected account instead of the platform’s.'
-                            : ' If both are waived together, Stripe’s own processing cost shifts to this organiser’s connected account instead of the platform’s; otherwise the platform continues to absorb it.'
-                        : ' This organiser is on bank transfer, so the platform simply collects less on each sale — there’s no connected Stripe account to shift costs to.'}
-                </p>
-
-                <div className="flex items-center justify-between border-t border-border pt-4">
-                    <div>
-                        <p className="text-sm text-text font-medium">Waive booking fee</p>
-                        <p className="text-xs text-muted mt-0.5">
-                            {bookingFeeExempt ? 'Buyers of this organiser\'s events are not charged the booking fee.' : 'Buyers pay the standard booking fee.'}
-                        </p>
-                    </div>
-                    <button
-                        onClick={() => handleFeeExemptToggle('booking_fee_exempt', bookingFeeExempt)}
-                        disabled={savingField === 'booking_fee_exempt'}
-                        role="switch"
-                        aria-checked={bookingFeeExempt}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-40 ${bookingFeeExempt ? 'bg-accent' : 'bg-border'}`}
-                    >
-                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${bookingFeeExempt ? 'translate-x-6' : 'translate-x-1'}`} />
-                    </button>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border pt-4 mt-4">
-                    <div>
-                        <p className="text-sm text-text font-medium">Waive order processing fee</p>
-                        <p className="text-xs text-muted mt-0.5">
-                            {processingFeeExempt ? 'Buyers of this organiser\'s events are not charged the order processing fee.' : 'Buyers pay the standard order processing fee.'}
-                        </p>
-                    </div>
-                    <button
-                        onClick={() => handleFeeExemptToggle('processing_fee_exempt', processingFeeExempt)}
-                        disabled={savingField === 'processing_fee_exempt'}
-                        role="switch"
-                        aria-checked={processingFeeExempt}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-40 ${processingFeeExempt ? 'bg-accent' : 'bg-border'}`}
-                    >
-                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${processingFeeExempt ? 'translate-x-6' : 'translate-x-1'}`} />
-                    </button>
-                </div>
-            </div>
+            <FeeSettingsCard
+                organiserId={organiser.id}
+                platformFees={platformFees}
+                feeRules={feeRules}
+                connectReady={connectReady}
+                onSaved={showToast}
+            />
         </div>
     )
 }

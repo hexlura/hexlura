@@ -73,6 +73,9 @@ const ACTION_LABELS: Record<string, string> = {
     allow_stripe_connect: 'Stripe Connect access allowed',
     grant_processing_fee_exempt: 'Processing fee exemption granted',
     grant_booking_fee_exempt: 'Booking fee exemption granted',
+    revoke_processing_fee_exempt: 'Processing fee exemption removed',
+    revoke_booking_fee_exempt: 'Booking fee exemption removed',
+    update_organiser_fees: 'Fees changed',
     start_identity_verification: 'Identity verification started',
     update_bank_details: 'Bank details updated',
 }
@@ -81,9 +84,11 @@ export function DashboardClient({
     organiser, events, bookings, payouts, team, activity,
     revenueByEvent, bookingCountByEvent, grossByEvent, feesByEvent, netProfitByEvent,
     grossCollectedPence, lifetimeTicketRevenuePence, platformFeesCollectedPence, owedManualPence,
-    netProfitPence, stripeFeeFailures,
+    netProfitPence, stripeFeeFailures, feeSummary,
 }: {
     organiser: OrganiserDetail
+    /** "Booking: … · Processing: …" — standard, none, or the custom values */
+    feeSummary: string
     events: EventRow[]
     bookings: BookingRow[]
     payouts: PayoutRow[]
@@ -248,7 +253,7 @@ export function DashboardClient({
                                 <div><p className="text-xs text-muted mb-0.5">Joined</p><p className="font-medium">{fmt(organiser.created_at)}</p></div>
                                 <div><p className="text-xs text-muted mb-0.5">Payout method</p><p className="font-medium capitalize">{organiser.payout_method.replace('_', ' ')}</p></div>
                                 <div><p className="text-xs text-muted mb-0.5">Bank details</p><p className="font-medium">{organiser.bank_account_number ? `ending ····${String(organiser.bank_account_number).slice(-4)}` : <span className="text-accent">Not provided</span>}</p></div>
-                                <div><p className="text-xs text-muted mb-0.5">Fee exemptions</p><p className="font-medium">{[organiser.booking_fee_exempt && 'Booking', organiser.processing_fee_exempt && 'Processing'].filter(Boolean).join(' + ') || 'None'}</p></div>
+                                <div><p className="text-xs text-muted mb-0.5">Fees</p><p className="font-medium">{feeSummary}</p></div>
                                 <div><p className="text-xs text-muted mb-0.5">Status</p><p className="font-medium">{organiser.is_suspended ? 'Suspended' : organiser.is_approved ? 'Approved' : 'Pending'}</p></div>
                             </div>
                         </section>

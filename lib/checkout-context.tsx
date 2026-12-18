@@ -43,6 +43,14 @@ interface CheckoutState {
     // for, so StepPayment can reuse the PaymentIntent across remounts instead of
     // requesting a new one (and burning rate-limit budget) each time.
     paymentIntentCartKey: string | null
+    /**
+     * What the server actually asked Stripe to charge for the current PaymentIntent (null until
+     * one exists, or for a PaymentIntent reused from before this field existed). The payment
+     * step shows this, so the buyer always sees the amount they will be charged even if the
+     * organiser's fees changed while they were checking out.
+     */
+    chargedTotalPence: number | null
+    chargedFeePence: number | null
     step: number
 }
 
@@ -53,7 +61,13 @@ interface CheckoutContextType {
     setAttendeeDetails: (details: AttendeeDetails) => void
     setFollowOrganiser: (follow: boolean) => void
     setPromo: (promo: PromoDiscount | null) => void
-    setPaymentInfo: (clientSecret: string, paymentIntentId: string, connectedAccountId: string | null, cartKey: string) => void
+    setPaymentInfo: (
+        clientSecret: string,
+        paymentIntentId: string,
+        connectedAccountId: string | null,
+        cartKey: string,
+        charged?: { totalPence: number; feePence: number } | null,
+    ) => void
     setStep: (step: number) => void
     ticketSubtotalPence: number
     discountPence: number
@@ -85,6 +99,8 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
         paymentIntentId: null,
         connectedAccountId: null,
         paymentIntentCartKey: null,
+        chargedTotalPence: null,
+        chargedFeePence: null,
         step: 1,
     })
 
@@ -130,8 +146,16 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
                 setAttendeeDetails: (attendeeDetails) => setState((s) => ({ ...s, attendeeDetails })),
                 setFollowOrganiser: (followOrganiser) => setState((s) => ({ ...s, followOrganiser })),
                 setPromo: (promo) => setState((s) => ({ ...s, promo })),
-                setPaymentInfo: (clientSecret, paymentIntentId, connectedAccountId, cartKey) =>
-                    setState((s) => ({ ...s, clientSecret, paymentIntentId, connectedAccountId, paymentIntentCartKey: cartKey })),
+                setPaymentInfo: (clientSecret, paymentIntentId, connectedAccountId, cartKey, charged) =>
+                    setState((s) => ({
+                        ...s,
+                        clientSecret,
+                        paymentIntentId,
+                        connectedAccountId,
+                        paymentIntentCartKey: cartKey,
+                        chargedTotalPence: charged?.totalPence ?? null,
+                        chargedFeePence: charged?.feePence ?? null,
+                    })),
                 setStep: (step) => setState((s) => ({ ...s, step })),
                 ticketSubtotalPence,
                 discountPence,
