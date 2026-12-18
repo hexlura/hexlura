@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 function toSlug(title: string) {
     return title.toLowerCase()
@@ -75,6 +76,25 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     if (error || !newEvent) return NextResponse.json({ error: error?.message || 'Failed to duplicate event' }, { status: 500 })
+
+    // A copy of a private event must stay private. The database resets is_unlisted to
+    // false on every client insert (migration 085), so the copy came out public. Set it
+    // here with the service role, the same way the "Private event" switch does (PATCH
+    // /api/organiser/events/[id]). The source was loaded with this organiser's id, so
+    // the copy is theirs. If this fails, remove the copy rather than leave a public one.
+    if (source.is_unlisted) {
+        const adminClient = createAdminClient()
+        const { error: privateErr } = await adminClient
+            .from('events')
+            .update({ is_unlisted: true })
+            .eq('id', newEvent.id)
+            .eq('organiser_id', organiser.id)
+        if (privateErr) {
+            console.error('[duplicate-event] could not keep the copy private:', privateErr)
+            await adminClient.from('events').delete().eq('id', newEvent.id).eq('organiser_id', organiser.id)
+            return NextResponse.json({ error: 'Failed to duplicate event. Please try again.' }, { status: 500 })
+        }
+    }
 
     // Copy ticket types
     const { data: ticketTypes } = await supabase

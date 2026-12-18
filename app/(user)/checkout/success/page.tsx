@@ -171,6 +171,14 @@ function SuccessContent() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
+    // The tab title comes from layout.tsx ("Booking confirmed | Hexlura"), which is
+    // wrong whenever this page ends up showing "Payment failed" (no or unknown
+    // reference, a cancelled booking, or a payment Stripe reports as not succeeded).
+    // Match the tab title to what the page shows.
+    useEffect(() => {
+        if (error) document.title = 'Payment failed | Hexlura'
+    }, [error])
+
     if (loading) {
         return (
             <div className="max-w-lg mx-auto py-16 text-center space-y-4">
