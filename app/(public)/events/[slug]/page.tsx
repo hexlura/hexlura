@@ -255,11 +255,11 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
     return (
         <div className="flex flex-col lg:block">
 
-            {/* Organiser badge — full width, above the grid on desktop. On mobile it's tall
-                (cover photo + bio + actions) and was burying the ticket price below the fold,
-                so it moves after the title/tickets content there instead (order-2 vs order-1). */}
+            {/* Organiser badge — full width, above the grid on desktop only. On mobile a second
+                copy renders inside the grid, right after the title/tickets/share block and before
+                About (see below), so the ticket price stays near the top (DEV-07). */}
             {organiser && (
-                <div className="order-2 lg:order-none lg:contents">
+                <div className="hidden lg:contents">
                     <OrganiserBadge
                         organiser={organiser}
                         organiserEventCount={organiserEventCount}
@@ -308,8 +308,27 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                         )}
                     </div>
 
-                    {/* ============ ABOUT, location, reviews (below tickets on mobile) ============ */}
-                    <div className="min-w-0 order-3 lg:order-none lg:col-start-1 lg:row-start-2">
+                    {/* ============ ORGANISER (mobile only): after title/tickets/share, before About ============ */}
+                    {/* -mx-6 lets the cover photo run edge to edge like it does on desktop; the badge
+                        pads its own card. -mb-6 cancels the card's mb-6 so the grid gap alone spaces it. */}
+                    {organiser && (
+                        <div className="order-3 lg:hidden -mx-6 -mb-6 mt-2">
+                            <OrganiserBadge
+                                organiser={organiser}
+                                organiserEventCount={organiserEventCount}
+                                followCount={followCount}
+                                userFollowing={userFollowing}
+                                userLiked={userLiked}
+                                likeCount={likeCount ?? 0}
+                                eventId={event.id}
+                                isLoggedIn={!!user}
+                                promoteState={promoteState}
+                            />
+                        </div>
+                    )}
+
+                    {/* ============ ABOUT, location, reviews (below tickets and organiser on mobile) ============ */}
+                    <div className="min-w-0 order-4 lg:order-none lg:col-start-1 lg:row-start-2">
                         {/* YouTube Embed */}
                         {youtubeId && (
                             <div className="mb-8 rounded-2xl overflow-hidden shadow-soft" style={{ aspectRatio: '16/9', width: '100%' }}>
