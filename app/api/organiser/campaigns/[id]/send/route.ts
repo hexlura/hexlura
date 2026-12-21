@@ -4,12 +4,18 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getOrganiserProfile } from '@/lib/get-organiser'
 import { signUnsubscribeToken } from '@/lib/email-unsubscribe'
 import { sendEventPromoCampaignEmails } from '@/lib/email'
+import { isOrganiserCampaignEmailOn, EMAILS_PAUSED_MESSAGE } from '@/lib/email-switches'
 import { logAuditAction } from '@/lib/audit'
 import { MAX_CAMPAIGN_RECIPIENTS, MAX_SENDS_PER_EVENT_PER_WEEK } from '@/lib/campaign-limits'
 
 export const maxDuration = 60
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
+    // Campaign emails are paused to save email quota (lib/email-switches.ts).
+    if (!isOrganiserCampaignEmailOn()) {
+        return NextResponse.json({ error: EMAILS_PAUSED_MESSAGE, paused: true }, { status: 503 })
+    }
+
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

@@ -26,7 +26,9 @@ export function NotifyFollowersButton({ eventId, initialNotifiedAt, variant = 'd
             setMsg({ type: 'error', text: json.error || 'Failed to notify followers.' })
         } else {
             setNotifiedAt(new Date().toISOString())
-            setMsg({ type: 'success', text: `Notified ${json.notified} follower${json.notified === 1 ? '' : 's'} (${json.emailed} emailed).` })
+            setMsg({ type: 'success', text: json.emailsPaused
+                ? `Notified ${json.notified} follower${json.notified === 1 ? '' : 's'} in the app. Follower emails are paused for now.`
+                : `Notified ${json.notified} follower${json.notified === 1 ? '' : 's'} (${json.emailed} emailed).` })
         }
         setLoading(false)
     }

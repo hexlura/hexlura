@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveOrganiserId } from '@/lib/organiser-access'
 import { sendNewEventFollowersEmails } from '@/lib/email'
 import { logAuditAction } from '@/lib/audit'
+import { isFollowersNewEventEmailOn } from '@/lib/email-switches'
 
 // Notifies every follower of this organiser about one of their events —
 // in-app notification always, email only for followers who haven't opted
@@ -90,8 +91,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
         .filter(p => !p.email_marketing_opt_out && p.email)
         .map(p => p.email as string)
 
+    // Follower emails are paused to save email quota (lib/email-switches.ts); in-app alerts above still go.
+    const emailsPaused = !isFollowersNewEventEmailOn()
     let emailed = 0
-    if (emailRecipients.length > 0) {
+    if (!emailsPaused && emailRecipients.length > 0) {
         emailed = await sendNewEventFollowersEmails({
             emails: emailRecipients,
             orgName,
@@ -113,8 +116,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
             organiserId,
             followerCount: profiles.length,
             emailed,
+            emailsPaused,
         },
     })
 
-    return NextResponse.json({ notified: profiles.length, emailed })
+    return NextResponse.json({ notified: profiles.length, emailed, emailsPaused })
 }

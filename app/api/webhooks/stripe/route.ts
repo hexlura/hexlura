@@ -15,6 +15,7 @@ import { syncRefundedCharge } from '@/lib/sync-stripe-refund'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
 import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { Resend } from 'resend'
+import { isOrganiserNewBookingEmailOn } from '@/lib/email-switches'
 import { randomUUID } from 'crypto'
 
 function getResend() {
@@ -764,7 +765,8 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
                     .eq('id', orgProfile.user_id)
                     .single()
 
-                if (organiserUser?.email) {
+                // Paused to save email quota (lib/email-switches.ts); the in-app alert above still fires.
+                if (organiserUser?.email && isOrganiserNewBookingEmailOn()) {
                     const organiserRevenuePence = Math.max(0, ticketSubtotalPence - discountPence)
                     const organiserHtml = await render(NewBookingOrganiser({
                         organiserName: orgProfile.org_name,

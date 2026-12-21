@@ -6,6 +6,7 @@ import { render } from '@react-email/components'
 import BookingConfirmation from '@/emails/booking-confirmation'
 import NewBookingOrganiser from '@/emails/new-booking-organiser'
 import { Resend } from 'resend'
+import { isOrganiserNewBookingEmailOn } from '@/lib/email-switches'
 import { randomUUID } from 'crypto'
 import { autoFollowOrganiser } from '@/lib/auto-follow'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
@@ -507,7 +508,8 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
                     .eq('id', orgProfile.user_id)
                     .single()
 
-                if (organiserUser?.email) {
+                // Paused to save email quota (lib/email-switches.ts); the in-app alert above still fires.
+                if (organiserUser?.email && isOrganiserNewBookingEmailOn()) {
                     const organiserRevenuePence = Math.max(0, ticketSubtotalPence - discountPence)
                     const organiserHtml = await render(NewBookingOrganiser({
                         organiserName: orgProfile.org_name,
