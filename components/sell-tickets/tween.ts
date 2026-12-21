@@ -7,7 +7,8 @@ export function tweenValue(
     const start = performance.now()
     let raf = 0
     function frame(now: number) {
-        const t = Math.min(1, (now - start) / duration)
+        // The frame timestamp can be a little earlier than `start`; clamp so the value never runs below `from`
+        const t = Math.max(0, Math.min(1, (now - start) / duration))
         const eased = 1 - Math.pow(1 - t, 3)
         onFrame(from + (to - from) * eased)
         if (t < 1) raf = requestAnimationFrame(frame)

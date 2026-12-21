@@ -18,6 +18,7 @@ import AppDownloadButtons from '@/components/home/AppDownloadButtons';
 import { getPageControls, isSectionVisible } from '@/lib/page-controls/get-page-controls';
 import { PAGE_KEYS, HOME_SECTION_KEYS } from '@/lib/page-controls/constants';
 import { getListingFees, buyerTicketPrice } from '@/lib/fees';
+import { typesForFromPrice } from '@/lib/ticket-availability';
 import { FeeProvider } from '@/lib/fee-context';
 import { searchMatchesAnyEvent } from '@/lib/season-match';
 // import { RevenueCalculator } from '@/components/organiser/RevenueCalculator'
@@ -86,7 +87,7 @@ export default async function HomePage() {
             .order('display_order', { ascending: true }),
         supabase
             .from('events')
-            .select('id, title, slug, banner_url, start_at, end_at, venue_name, venue_address, category, organiser_id, ticket_types(price_pence)')
+            .select('id, title, slug, banner_url, start_at, end_at, venue_name, venue_address, category, organiser_id, ticket_types(price_pence, quantity_total, quantity_sold, sale_ends_at, is_visible)')
             .eq('status', 'published')
             .eq('is_unlisted', false)
             .eq('is_featured', true)
@@ -122,7 +123,8 @@ export default async function HomePage() {
     // DEV-15 / NEW-2: only logos of payment methods checkout really offers (see lib/payment-brands).
     const partners = onlyOfferedPaymentLogos(partnersRaw as Array<{ name: string | null; image_url: string | null }> | null);
 
-    type FeaturedRaw = FeaturedEvent & { organiser_id: string; ticket_types: { price_pence: number }[] };
+    type FeaturedTicket = { price_pence: number; quantity_total: number; quantity_sold: number; sale_ends_at: string | null; is_visible: boolean };
+    type FeaturedRaw = FeaturedEvent & { organiser_id: string; ticket_types: FeaturedTicket[] };
     const featuredEvents: FeaturedEvent[] = ((featuredRaw || []) as unknown as FeaturedRaw[]).map(e => ({
         id: e.id,
         title: e.title,
@@ -133,9 +135,10 @@ export default async function HomePage() {
         venue_address: e.venue_address,
         category: e.category,
         // All-in: cheapest ticket plus the buyer's booking fee (fee never decreases with price)
-        min_price_pence: e.ticket_types?.length > 0
+        // Only visible tiers that are still on sale set the "From" price (a sold-out early bird doesn't)
+        min_price_pence: (e.ticket_types || []).filter(t => t.is_visible === true).length > 0
             ? buyerTicketPrice(
-                Math.min(...e.ticket_types.map((t: { price_pence: number }) => t.price_pence)),
+                Math.min(...typesForFromPrice((e.ticket_types || []).filter(t => t.is_visible === true)).map(t => t.price_pence)),
                 e.organiser_id,
                 listingFees,
             ).totalPence

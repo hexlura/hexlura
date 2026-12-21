@@ -7,6 +7,7 @@ import { Event } from '@/types';
 import { buyerTicketPrice } from '@/lib/fees';
 import { useListingFees } from '@/lib/fee-context';
 import { formatVenueLine } from '@/lib/format-address';
+import { typesForFromPrice } from '@/lib/ticket-availability';
 
 interface EventCardProps {
     event: Event;
@@ -61,7 +62,8 @@ export default function EventCard({ event, compact = false, priority = false, st
     } else if (isFree) {
         price = { text: 'Free Event', tone: 'free' };
     } else if (fees) {
-        const prices = visibleTypes.map(t => buyerTicketPrice(t.price_pence, event.organiser_id, fees).totalPence);
+        // Sold-out or no-longer-on-sale tiers don't set the "From" price
+        const prices = typesForFromPrice(visibleTypes).map(t => buyerTicketPrice(t.price_pence, event.organiser_id, fees).totalPence);
         const lo = Math.min(...prices);
         const hi = Math.max(...prices);
         const fmt = (p: number) => `£${(p / 100).toFixed(2)}`;
