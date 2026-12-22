@@ -15,6 +15,7 @@ const THUMB_GRADIENTS = [
 ]
 
 const PAGE_SIZE = 1000
+const MAX_EVENTS = 200
 
 interface PageProps {
     searchParams: { event?: string }
@@ -34,9 +35,11 @@ export default async function OrganiserAttendeesPage({ searchParams }: PageProps
         .from('events')
         .select('id, title, start_at, status')
         .eq('organiser_id', organiserId)
-        .in('status', ['published', 'draft'])
+        // 'ended' included so organisers can still open past events' attendee lists
+        // (the nightly end-events job moves finished events from 'published' to 'ended').
+        .in('status', ['published', 'draft', 'ended'])
         .order('start_at', { ascending: false })
-        .limit(20)
+        .limit(MAX_EVENTS)
 
     const eventList = events || []
     const eventIds = eventList.map(e => e.id)
@@ -90,7 +93,12 @@ export default async function OrganiserAttendeesPage({ searchParams }: PageProps
                         <div className="flex items-center gap-4 min-w-0">
                             <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${THUMB_GRADIENTS[i % THUMB_GRADIENTS.length]} shrink-0`} />
                             <div className="min-w-0">
-                                <p className="font-medium truncate">{e.title}</p>
+                                <p className="font-medium truncate">
+                                    {e.title}
+                                    {e.status === 'ended' && (
+                                        <span className="ml-2 align-middle text-[11px] font-semibold uppercase tracking-wide text-muted bg-background rounded-md px-1.5 py-0.5">Ended</span>
+                                    )}
+                                </p>
                                 <p className="text-muted text-xs mt-0.5">
                                     {new Date(e.start_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                                     {countFailed ? '' : ` · ${(attendeeCount[e.id] || 0).toLocaleString()} attendees`}
