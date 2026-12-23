@@ -125,13 +125,17 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
                 max_per_order: tt.max_per_order,
                 sort_order: tt.sort_order,
                 is_visible: tt.is_visible,
-                ...(hasLinked ? {
-                    id: newIds[tt.id],
-                    requires_ticket_type_ids: isLinkedTicket(tt)
-                        ? requiredTicketIds(tt).map(id => newIds[id]).filter(Boolean)
-                        : null,
-                    per_linked_ticket: isLinkedTicket(tt) ? perLinkedTicket(tt) : null,
-                } : {}),
+                ...(hasLinked ? (() => {
+                    if (!isLinkedTicket(tt)) return { id: newIds[tt.id] }
+                    const links = requiredTicketIds(tt).map(id => newIds[id]).filter(Boolean)
+                    return {
+                        id: newIds[tt.id],
+                        requires_ticket_type_ids: links,
+                        per_linked_ticket: perLinkedTicket(tt),
+                        // Nothing left to unlock it: copy it hidden rather than as a standalone ticket
+                        ...(links.length === 0 ? { requires_ticket_type_ids: null, is_visible: false } : {}),
+                    }
+                })() : {}),
             }))
         )
     }

@@ -15,7 +15,7 @@ import { parseCartLines, maxPerOrder, minPerOrder } from '@/lib/checkout-items'
 import { findPromoByCode } from '@/lib/promo-lookup'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
-import { checkLinkedTickets, type LinkableTicket } from '@/lib/linked-tickets'
+import { checkLinkedTickets, isLinkedTicket, type LinkableTicket } from '@/lib/linked-tickets'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -204,11 +204,14 @@ export async function POST(request: NextRequest) {
 
         const linePence = ticketType.price_pence * item.quantity
         ticketSubtotalPence += linePence
-        promoCartLines.push({
-            ticket_type_id: item.ticket_type_id,
-            price_pence: ticketType.price_pence,
-            quantity: item.quantity,
-        })
+        // A free linked ticket (e.g. Child Entry) must not use up a promo code's ticket cap
+        if (!(isLinkedTicket(ticketType) && ticketType.price_pence === 0)) {
+            promoCartLines.push({
+                ticket_type_id: item.ticket_type_id,
+                price_pence: ticketType.price_pence,
+                quantity: item.quantity,
+            })
+        }
         totalBookingFeePence += calculateBookingFee(ticketType.price_pence, item.quantity, feeConfig)
     }
 

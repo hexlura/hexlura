@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isGuestCheckoutEnabled, GUEST_CHECKOUT_DISABLED_MESSAGE } from '@/lib/guest-checkout'
 import { parseCartLines } from '@/lib/checkout-items'
+import { checkLinkedTickets, isLinkedTicket, type LinkableTicket } from '@/lib/linked-tickets'
 
 // How long tickets stay held while the buyer completes checkout. Keep in sync with the
 // "Checkout session" duration on the Cookies page.
@@ -37,6 +38,24 @@ export async function POST(request: Request) {
     }
 
     const adminClient = createAdminClient()
+
+    // Linked tickets (e.g. a free Child Entry) can't be held without the tickets that unlock them.
+    // Checkout enforces this too; here it stops a scripted hold from blocking real buyers. A failed
+    // read only skips this check — checkout still refuses such an order.
+    const { data: heldTypes, error: heldTypesError } = await adminClient
+        .from('ticket_types')
+        .select('*')
+        .in('id', tickets.map((t) => t.ticket_type_id))
+    if (heldTypesError) {
+        console.error('Reservations: ticket type read for linked-ticket check failed:', heldTypesError.message)
+    } else if ((heldTypes ?? []).some((t) => isLinkedTicket(t))) {
+        const typesById: Record<string, LinkableTicket> = Object.fromEntries((heldTypes ?? []).map((t) => [t.id, t]))
+        const linkedError = checkLinkedTickets(tickets, typesById)
+        if (linkedError) {
+            return NextResponse.json({ success: false, message: linkedError }, { status: 400 })
+        }
+    }
+
     const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000).toISOString()
 
     // A new selection replaces this buyer's own earlier hold on the same ticket types. Otherwise

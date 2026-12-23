@@ -585,7 +585,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     }
 
     // Returns a failure message per ticket that could not be saved (empty = all good)
-    async function saveTicketTypes(eventId: string): Promise<string[]> {
+    // strictLinks: a linked ticket whose unlocking tickets didn't save is NOT saved (it would otherwise
+    // go on sale as a standalone ticket). Off only for draft autosaves, where nothing is on sale yet:
+    // there an unfinished link is simply left out of the save until the organiser ticks a ticket.
+    async function saveTicketTypes(eventId: string, strictLinks = true): Promise<string[]> {
         const supabase = createClient()
         const failures: string[] = []
         // Saved ids by row key. Linked tickets are saved after the ordinary ones, so a brand-new
@@ -595,20 +598,39 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         const order = tickets.map((tt, i) => i).sort((a, b) => Number(tickets[a].linkedOn) - Number(tickets[b].linkedOn))
         for (const i of order) {
             const tt = tickets[i]
+            let payload = buildTicketPayload(tt, i, keyToId)
+            if (tt.linkedOn && resolveLinkedIds(tt, keyToId).length === 0) {
+                if (strictLinks) {
+                    failures.push(`"${tt.name}": not saved, because none of the tickets that unlock it could be saved`)
+                    continue
+                }
+                // Draft: keep whatever link the DB row already has; save the rest of the ticket
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                const { requires_ticket_type_ids, per_linked_ticket, ...rest } = payload as typeof payload & { requires_ticket_type_ids?: unknown; per_linked_ticket?: unknown }
+                payload = rest as typeof payload
+                if (!tt.id) {
+                    // A new ticket must never be stored as an ordinary free ticket by accident
+                    continue
+                }
+            }
             if (tt.id) {
                 // .select() so an RLS-filtered update (0 rows, no error) is detectable
                 const { data, error } = await supabase.from('ticket_types')
-                    .update(buildTicketPayload(tt, i, keyToId)).eq('id', tt.id).select('id')
+                    .update(payload).eq('id', tt.id).select('id')
                 if (error) failures.push(`"${tt.name}": ${error.message}`)
                 else if (!data || data.length === 0) failures.push(`"${tt.name}": no permission to update`)
+                else if ('requires_ticket_type_ids' in payload) {
+                    setTickets(prev => prev.map(t => t.key === tt.key ? { ...t, linkStored: true } : t))
+                }
             } else {
                 const { data: newTt, error } = await supabase.from('ticket_types')
-                    .insert({ event_id: eventId, ...buildTicketPayload(tt, i, keyToId) })
+                    .insert({ event_id: eventId, ...payload })
                     .select('id').single()
                 if (error) failures.push(`"${tt.name}": ${error.message}`)
                 else if (newTt) {
                     keyToId[tt.key] = newTt.id
-                    setTickets(prev => prev.map(t => t.key === tt.key ? { ...t, id: newTt.id } : t))
+                    const sentLink = 'requires_ticket_type_ids' in payload
+                    setTickets(prev => prev.map(t => t.key === tt.key ? { ...t, id: newTt.id, ...(sentLink ? { linkStored: true } : {}) } : t))
                 }
             }
         }
@@ -618,8 +640,6 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     async function saveDraft() {
         const badGroup = tickets.find(tt => tt.groupSizeTouched && groupSizeInvalid(tt))
         if (badGroup) { setSaveError(`Ticket "${badGroup.name}": ${GROUP_SIZE_MSG}`); return }
-        const linkError = tickets.flatMap(linkProblems)[0]
-        if (linkError) { setSaveError(linkError); return }
         setSaving(true)
         setSaveError('')
         const supabase = createClient()
@@ -645,7 +665,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         }
         if (effectiveSlug !== slug) setSlug(effectiveSlug)
 
-        const ticketFailures = await saveTicketTypes(created.id)
+        const ticketFailures = await saveTicketTypes(created.id, !isDraft)
         setSaving(false)
         if (ticketFailures.length) {
             setSaveError(`Event details saved, but some tickets failed — ${ticketFailures.join('; ')}`)
@@ -830,6 +850,13 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
 
     async function removeTicket(i: number) {
         const tt = tickets[i]
+        // A ticket that unlocks a linked ticket can't be removed while it's ticked there: the linked
+        // ticket (e.g. a free Child Entry) would be left with nothing to unlock it on the live event.
+        const dependant = tickets.find(o => o.key !== tt.key && o.linkedOn && o.linkedKeys.includes(tt.key))
+        if (dependant) {
+            setSaveError(`"${tt.name}" unlocks "${dependant.name}". Untick it there first, then remove it.`)
+            return
+        }
         if (tt.id) {
             const supabase = createClient()
             setSaveError('')

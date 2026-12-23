@@ -79,10 +79,13 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
     );
     const allowanceFor = (ticket: GroupTicketType) => linkedAllowance(ticket, ordinaryQty, typesById);
 
-    const effectiveQty = (ticket: GroupTicketType) =>
-        isLinkedTicket(ticket)
-            ? Math.min(selectedTickets[ticket.id] || 0, allowanceFor(ticket))
-            : selectedTickets[ticket.id] || 0;
+    const effectiveQty = (ticket: GroupTicketType) => {
+        const chosen = selectedTickets[ticket.id] || 0;
+        if (!isLinkedTicket(ticket)) return chosen;
+        const capped = Math.min(chosen, allowanceFor(ticket));
+        // Below the ticket's own minimum after the cap? Then none, as the quantity list offers
+        return capped < (ticket.min_per_order && ticket.min_per_order > 1 ? ticket.min_per_order : 1) ? 0 : capped;
+    };
 
     const subtotal = ticketTypes.reduce((sum, ticket) => {
         const qty = effectiveQty(ticket);
@@ -363,7 +366,7 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                     ) : isLocked ? (
                                         <p className="text-xs text-muted flex items-center gap-1">
                                             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                                            Only with {unlockingNames(ticket, typesById)}
+                                            {unlockingNames(ticket, typesById) ? `Only with ${unlockingNames(ticket, typesById)}` : 'Only with another ticket'}
                                         </p>
                                     ) : isLinked ? (
                                         <p className="text-xs font-semibold text-warm-green">
