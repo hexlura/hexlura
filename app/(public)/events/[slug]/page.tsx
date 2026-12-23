@@ -16,6 +16,7 @@ import OrganiserBadge from '@/components/organisers/OrganiserBadge';
 import type { Metadata } from 'next';
 import { getDynamicPageMetadata } from '@/lib/seo';
 import { getFeeConfig, getOrganiserFeeRules, resolveFeeConfig } from '@/lib/fees';
+import { listingTicketTypes } from '@/lib/linked-tickets';
 import { formatVenueAddress } from '@/lib/format-address';
 
 export const revalidate = 120;
@@ -106,7 +107,9 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         .filter((t: { is_visible: boolean }) => t.is_visible !== false)
         .sort((a: { sort_order: number; price_pence: number }, b: { sort_order: number; price_pence: number }) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.price_pence - b.price_pence);
     const reviews = event.reviews || [];
-    const isAllFree = ticketTypes.length > 0 && ticketTypes.every((t: { price_pence: number }) => t.price_pence === 0);
+    // Linked tickets (e.g. a free Child Entry that needs an adult ticket) don't decide the event's price
+    const listedTypes = listingTicketTypes(ticketTypes as { price_pence: number; requires_ticket_type_ids?: string[] | null }[]);
+    const isAllFree = listedTypes.length > 0 && listedTypes.every((t: { price_pence: number }) => t.price_pence === 0);
 
     // Round 2 — organiser, like count, user's own like — all independent now that we have event.id + user
     const [
@@ -281,7 +284,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                     organiserPixelId={organiser?.meta_pixel_id}
                     eventId={event.id}
                     eventName={event.title}
-                    valuePence={ticketTypes.length > 0 ? ticketTypes[0].price_pence : 0}
+                    valuePence={listedTypes.length > 0 ? listedTypes[0].price_pence : 0}
                 />
 
                 {/* Mobile order: poster, title/info/tickets, then the text sections.

@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto'
+import { isLinkedTicket, requiredTicketIds, perLinkedTicket } from '@/lib/linked-tickets'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -103,6 +105,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         .eq('event_id', params.id)
 
     if (ticketTypes?.length) {
+        // Linked tickets (e.g. a free Child Entry) point at other ticket types by id. The copy gets
+        // new ids, so map each link onto the copied ticket — otherwise the copy's Child Entry would
+        // point at the original event's tickets and nobody could unlock it. Events without linked
+        // tickets are copied exactly as before.
+        const hasLinked = ticketTypes.some(tt => isLinkedTicket(tt))
+        const newIds: Record<string, string> = hasLinked
+            ? Object.fromEntries(ticketTypes.map(tt => [tt.id, randomUUID()]))
+            : {}
         await supabase.from('ticket_types').insert(
             ticketTypes.map(tt => ({
                 event_id: newEvent.id,
@@ -115,6 +125,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
                 max_per_order: tt.max_per_order,
                 sort_order: tt.sort_order,
                 is_visible: tt.is_visible,
+                ...(hasLinked ? {
+                    id: newIds[tt.id],
+                    requires_ticket_type_ids: isLinkedTicket(tt)
+                        ? requiredTicketIds(tt).map(id => newIds[id]).filter(Boolean)
+                        : null,
+                    per_linked_ticket: isLinkedTicket(tt) ? perLinkedTicket(tt) : null,
+                } : {}),
             }))
         )
     }

@@ -7,6 +7,7 @@ import { Event } from '@/types';
 import { buyerTicketPrice } from '@/lib/fees';
 import { useListingFees } from '@/lib/fee-context';
 import { formatVenueLine } from '@/lib/format-address';
+import { listingTicketTypes } from '@/lib/linked-tickets';
 
 interface EventCardProps {
     event: Event;
@@ -25,7 +26,9 @@ export default function EventCard({ event, compact = false, priority = false, st
     const fees = useListingFees();
     const ticketTypes = event.ticket_types || [];
 
-    const visibleTypes = ticketTypes.filter(t => t.is_visible === true);
+    // Linked tickets (e.g. a free Child Entry that needs an adult ticket) never set the listed price
+    // or keep a sold-out event looking on sale
+    const visibleTypes = listingTicketTypes(ticketTypes.filter(t => t.is_visible === true));
 
     let totalTickets = 0;
     let soldTickets = 0;

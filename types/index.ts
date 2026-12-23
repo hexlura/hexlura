@@ -98,6 +98,10 @@ export interface TicketType {
     max_per_order: number;
     sort_order: number;
     is_visible: boolean;
+    /** Linked ticket (migration 097): the ticket types that unlock this one. NULL = ordinary ticket. */
+    requires_ticket_type_ids?: string[] | null;
+    /** Linked ticket: how many of this one each unlocking ticket allows. NULL = 1. */
+    per_linked_ticket?: number | null;
 }
 
 export interface PromoCode {

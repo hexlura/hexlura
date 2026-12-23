@@ -12,6 +12,7 @@ import { DateTimePicker } from '@/components/organiser/DateTimePicker'
 import { REFUND_POLICIES } from '@/lib/refund-policy'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { isPlausibleUrl } from '@/lib/validate-url'
+import { isLinkedTicket, requiredTicketIds, perLinkedTicket, PER_LINKED_MIN, PER_LINKED_MAX } from '@/lib/linked-tickets'
 
 const RichTextEditor = dynamic(
     () => import('@/components/editor/RichTextEditor').then(m => m.RichTextEditor),
@@ -20,6 +21,26 @@ const RichTextEditor = dynamic(
 const GROUP_SIZE_MIN = 2
 const GROUP_SIZE_MAX = 100
 const GROUP_SIZE_MSG = `Group size must be a whole number from ${GROUP_SIZE_MIN} to ${GROUP_SIZE_MAX}`
+
+// Linked tickets ("Child Entry"): rows refer to each other by a local key, because a ticket that
+// isn't saved yet has no id. Saved rows use their id as the key; new rows get a temporary one.
+let newTicketSeq = 0
+const newTicketKey = () => `new-${++newTicketSeq}`
+const PER_LINKED_MSG = `Free per ticket must be a whole number from ${PER_LINKED_MIN} to ${PER_LINKED_MAX}`
+
+// The link fields of a row loaded from the DB (all off for an ordinary ticket, or before migration 097)
+function linkFieldsFromDb(tt: { id: string; requires_ticket_type_ids?: string[] | null; per_linked_ticket?: number | null }) {
+    const linked = isLinkedTicket(tt)
+    const per = perLinkedTicket(tt)
+    return {
+        key: tt.id,
+        linkedOn: linked,
+        linkedKeys: requiredTicketIds(tt),
+        perLinked: per,
+        perLinkedStr: String(per),
+        linkStored: linked || tt.per_linked_ticket != null,
+    }
+}
 
 function groupSizeInvalid(tt: { is_group: boolean; group_size: number }) {
     return tt.is_group && !(Number.isInteger(tt.group_size) && tt.group_size >= GROUP_SIZE_MIN && tt.group_size <= GROUP_SIZE_MAX)
@@ -56,6 +77,15 @@ interface TicketTypeRow {
     sale_ends_at: string
     priceStr: string
     qtyStr: string
+    // Linked ticket ("Only for buyers of other tickets")
+    key: string
+    linkedOn: boolean
+    linkedKeys: string[]
+    perLinked: number
+    perLinkedStr: string
+    // True when the DB row already has link values, so turning the switch off clears them.
+    // Ordinary tickets never send the link fields, so they save exactly as before.
+    linkStored: boolean
 }
 
 interface EventFormProps {
@@ -239,6 +269,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         name: 'General Admission', description: '', price_pence: 0, priceStr: '',
         quantity_total: 100, qtyStr: '100', min_per_order: 1, max_per_order: 10, is_visible: true, sort_order: 0,
         sale_starts_at: '', sale_ends_at: '', is_group: false, group_size: 1, groupSizeStr: '1',
+        key: '', linkedOn: false, linkedKeys: [], perLinked: 1, perLinkedStr: '1', linkStored: false,
     }
     const [tickets, setTickets] = useState<TicketTypeRow[]>(
         initTickets?.map(tt => ({
@@ -258,7 +289,8 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             is_group: (tt as TicketType & { is_group?: boolean }).is_group ?? false,
             group_size: (tt as TicketType & { group_size?: number }).group_size ?? 1,
             groupSizeStr: String((tt as TicketType & { group_size?: number }).group_size ?? 1),
-        })) || [defaultTicket]
+            ...linkFieldsFromDb(tt),
+        })) || [{ ...defaultTicket, key: newTicketKey() }]
     )
 
     // Section 04
@@ -362,6 +394,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                     is_group: (tt as Record<string, unknown>).is_group as boolean ?? false,
                     group_size: (tt as Record<string, unknown>).group_size as number ?? 1,
                     groupSizeStr: String((tt as Record<string, unknown>).group_size as number ?? 1),
+                    ...linkFieldsFromDb(tt),
                 })))
             }
         })
@@ -474,7 +507,15 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         }
     }
 
-    function buildTicketPayload(tt: TicketTypeRow, sortOrder: number) {
+    // The saved ids of the ordinary tickets that unlock this linked ticket (unsaved or linked rows dropped)
+    function resolveLinkedIds(tt: TicketTypeRow, keyToId: Record<string, string>): string[] {
+        return tt.linkedKeys
+            .filter(k => tickets.some(o => o.key === k && o.key !== tt.key && !o.linkedOn))
+            .map(k => keyToId[k])
+            .filter((id): id is string => !!id)
+    }
+
+    function buildTicketPayload(tt: TicketTypeRow, sortOrder: number, keyToId: Record<string, string> = {}) {
         return {
             name: tt.name, description: tt.description, price_pence: tt.price_pence,
             quantity_total: tt.quantity_total, min_per_order: tt.min_per_order, max_per_order: tt.max_per_order,
@@ -482,7 +523,25 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             sale_starts_at: tt.sale_starts_at ? ukTimeToUTC(tt.sale_starts_at) : null,
             sale_ends_at: tt.sale_ends_at ? ukTimeToUTC(tt.sale_ends_at) : null,
             is_group: tt.is_group, group_size: tt.group_size,
+            // Only linked tickets (or ones that were linked) send these, so every ordinary ticket
+            // saves exactly the same fields as before
+            ...((tt.linkedOn || tt.linkStored) ? {
+                requires_ticket_type_ids: tt.linkedOn ? resolveLinkedIds(tt, keyToId) : null,
+                per_linked_ticket: tt.linkedOn ? tt.perLinked : null,
+            } : {}),
         }
+    }
+
+    // Problems with a row's linked-ticket settings (empty = fine)
+    function linkProblems(tt: TicketTypeRow): string[] {
+        if (!tt.linkedOn) return []
+        const errs: string[] = []
+        const valid = tt.linkedKeys.filter(k => tickets.some(o => o.key === k && o.key !== tt.key && !o.linkedOn))
+        if (valid.length === 0) errs.push(`Ticket "${tt.name}": tick at least one ticket that unlocks it`)
+        if (!Number.isInteger(tt.perLinked) || tt.perLinked < PER_LINKED_MIN || tt.perLinked > PER_LINKED_MAX) {
+            errs.push(`Ticket "${tt.name}": ${PER_LINKED_MSG}`)
+        }
+        return errs
     }
 
     async function getOrCreateEventId(): Promise<{ id: string; slug: string } | null> {
@@ -529,20 +588,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     async function saveTicketTypes(eventId: string): Promise<string[]> {
         const supabase = createClient()
         const failures: string[] = []
-        for (let i = 0; i < tickets.length; i++) {
+        // Saved ids by row key. Linked tickets are saved after the ordinary ones, so a brand-new
+        // Gold ticket already has its id by the time the Child Entry that it unlocks is saved.
+        const keyToId: Record<string, string> = {}
+        tickets.forEach(tt => { if (tt.id) keyToId[tt.key] = tt.id })
+        const order = tickets.map((tt, i) => i).sort((a, b) => Number(tickets[a].linkedOn) - Number(tickets[b].linkedOn))
+        for (const i of order) {
             const tt = tickets[i]
             if (tt.id) {
                 // .select() so an RLS-filtered update (0 rows, no error) is detectable
                 const { data, error } = await supabase.from('ticket_types')
-                    .update(buildTicketPayload(tt, i)).eq('id', tt.id).select('id')
+                    .update(buildTicketPayload(tt, i, keyToId)).eq('id', tt.id).select('id')
                 if (error) failures.push(`"${tt.name}": ${error.message}`)
                 else if (!data || data.length === 0) failures.push(`"${tt.name}": no permission to update`)
             } else {
                 const { data: newTt, error } = await supabase.from('ticket_types')
-                    .insert({ event_id: eventId, ...buildTicketPayload(tt, i) })
+                    .insert({ event_id: eventId, ...buildTicketPayload(tt, i, keyToId) })
                     .select('id').single()
                 if (error) failures.push(`"${tt.name}": ${error.message}`)
-                else if (newTt) setTickets(prev => prev.map((t, idx) => idx === i ? { ...t, id: newTt.id } : t))
+                else if (newTt) {
+                    keyToId[tt.key] = newTt.id
+                    setTickets(prev => prev.map(t => t.key === tt.key ? { ...t, id: newTt.id } : t))
+                }
             }
         }
         return failures
@@ -551,6 +618,8 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     async function saveDraft() {
         const badGroup = tickets.find(tt => tt.groupSizeTouched && groupSizeInvalid(tt))
         if (badGroup) { setSaveError(`Ticket "${badGroup.name}": ${GROUP_SIZE_MSG}`); return }
+        const linkError = tickets.flatMap(linkProblems)[0]
+        if (linkError) { setSaveError(linkError); return }
         setSaving(true)
         setSaveError('')
         const supabase = createClient()
@@ -615,6 +684,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (youtubeUrl.trim() && !isPlausibleUrl(youtubeUrl)) errs.push('YouTube link doesn’t look like a valid URL')
         tickets.forEach(tt => {
             if (tt.groupSizeTouched && groupSizeInvalid(tt)) errs.push(`Ticket "${tt.name}": ${GROUP_SIZE_MSG}`)
+            errs.push(...linkProblems(tt))
             const groupOfMatch = tt.name.match(/group of (\d+)/i)
             const effectiveGroupSize = tt.is_group ? tt.group_size : 1
             if (groupOfMatch && parseInt(groupOfMatch[1], 10) !== effectiveGroupSize) {
@@ -748,6 +818,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             qtyStr: '',
             quantity_total: 0,
             sort_order: prev.length,
+            key: newTicketKey(),
             ...(is_group ? { is_group: true, group_size: GROUP_SIZE_MIN, groupSizeStr: String(GROUP_SIZE_MIN) } : {}),
         }])
     }
@@ -781,7 +852,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             if (!deleted || deleted.length === 0) { setSaveError(PERMISSION_MSG); return }
         }
         setDirty(true)
-        setTickets(prev => prev.filter((_, idx) => idx !== i))
+        // Also untick the removed ticket wherever it unlocked a linked ticket
+        setTickets(prev => prev
+            .filter((_, idx) => idx !== i)
+            .map(t => t.linkedKeys.includes(tt.key) ? { ...t, linkedKeys: t.linkedKeys.filter(k => k !== tt.key) } : t))
     }
 
     function moveTicket(i: number, dir: -1 | 1) {
@@ -1211,6 +1285,84 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                                 )}
                             </div>
                         )}
+                        {/* Linked ticket: only buyers of the ticked tickets can add this one (e.g. a free Child Entry) */}
+                        {(() => {
+                            const unlockers = tickets.filter(o => o.key !== tt.key && !o.linkedOn)
+                            // A ticket that unlocks others can't itself be linked (a Child Entry never unlocks another)
+                            const unlocksOthers = tickets.some(o => o.key !== tt.key && o.linkedOn && o.linkedKeys.includes(tt.key))
+                            if (!tt.linkedOn && (unlockers.length === 0 || unlocksOthers)) return null
+                            return (
+                                <div className="border-t border-border mt-3 pt-3">
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div>
+                                            <p className="text-sm font-medium">Only for buyers of other tickets</p>
+                                            <p className="text-xs text-muted mt-0.5">Buyers can add this ticket only together with one of the tickets you tick below.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={tt.linkedOn}
+                                            aria-label="Only for buyers of other tickets"
+                                            onClick={() => updateTicket(i, { linkedOn: !tt.linkedOn })}
+                                            className={`w-10 h-6 rounded-full relative transition-colors shrink-0 ${tt.linkedOn ? 'bg-accent' : 'bg-border'}`}
+                                        >
+                                            <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${tt.linkedOn ? 'right-1' : 'left-1'}`} />
+                                        </button>
+                                    </div>
+                                    {tt.linkedOn && (
+                                        <>
+                                            <p className={`${labelClass} mt-3`}>Which tickets unlock it</p>
+                                            {unlockers.length === 0 ? (
+                                                <p className="text-xs text-warm-red">Add another ticket type first, then tick it here.</p>
+                                            ) : (
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    {unlockers.map(o => {
+                                                        const checked = tt.linkedKeys.includes(o.key)
+                                                        return (
+                                                            <label key={o.key} className={`flex items-center gap-2.5 bg-card border rounded-xl px-3 py-2.5 text-sm cursor-pointer ${checked ? 'border-accent' : 'border-border text-muted'}`}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={checked}
+                                                                    onChange={() => updateTicket(i, {
+                                                                        linkedKeys: checked ? tt.linkedKeys.filter(k => k !== o.key) : [...tt.linkedKeys, o.key],
+                                                                    })}
+                                                                    className="w-4 h-4 accent-[#E63950]"
+                                                                />
+                                                                <span className="min-w-0 break-words">{o.name.trim() || `Ticket ${tickets.indexOf(o) + 1}`}</span>
+                                                            </label>
+                                                        )
+                                                    })}
+                                                </div>
+                                            )}
+                                            <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-3 mt-3">
+                                                <div className="sm:w-40 shrink-0">
+                                                    <label className={labelClass}>{tt.price_pence === 0 ? 'Free per ticket' : 'Allowed per ticket'}</label>
+                                                    <input
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        value={tt.perLinkedStr}
+                                                        onChange={e => {
+                                                            const val = e.target.value.replace(/\D/g, '').slice(0, 2)
+                                                            updateTicket(i, { perLinkedStr: val, perLinked: parseInt(val) || 0 })
+                                                        }}
+                                                        className={ticketInput}
+                                                    />
+                                                </div>
+                                                <p className="text-xs text-muted sm:pb-2.5">
+                                                    Each ticket ticked above lets the buyer add this many. With {tt.perLinked >= 1 ? tt.perLinked : 1}: 2 tickets = up to {2 * (tt.perLinked >= 1 ? tt.perLinked : 1)} of this one.
+                                                </p>
+                                            </div>
+                                            {(tt.perLinked < PER_LINKED_MIN || tt.perLinked > PER_LINKED_MAX) && (
+                                                <p className="text-xs text-warm-red mt-1">{PER_LINKED_MSG}</p>
+                                            )}
+                                            <p className="text-xs text-muted bg-card border border-border rounded-xl px-3 py-2.5 mt-3">
+                                                If a main ticket is cancelled or refunded, the tickets that came with it in the same order are cancelled too.
+                                            </p>
+                                        </>
+                                    )}
+                                </div>
+                            )
+                        })()}
                     </div>
                 ))}
             </div>
