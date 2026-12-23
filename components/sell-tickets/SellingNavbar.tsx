@@ -79,7 +79,7 @@ export default function SellingNavbar({ ctaHref }: { ctaHref: string }) {
                         onClick={() => setMobileOpen((v) => !v)}
                         aria-label="Toggle menu"
                         aria-expanded={mobileOpen}
-                        className={`md:hidden w-9 h-9 flex items-center justify-center rounded-full transition-colors ${scrolled ? "text-hexdark hover:bg-gray-100" : "text-white bg-black/40 backdrop-blur-sm hover:bg-black/50"}`}
+                        className="md:hidden w-9 h-9 flex items-center justify-center rounded-full transition-colors text-white bg-black/40 backdrop-blur-sm hover:bg-black/50"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             {mobileOpen ? (
