@@ -26,6 +26,10 @@ export interface AttendeeRow {
     bookedAt: string
     checkedIn: boolean
     checkedInAt: string | null
+    /** Sent on to this person by the buyer (ticket transfer). name/email are the new holder's. */
+    transferred?: boolean
+    /** Sent by the buyer and not claimed yet: no working QR until it is. */
+    transferPending?: boolean
 }
 
 export interface EventAttendeesData {
@@ -68,12 +72,13 @@ export async function loadEventAttendees(eventId: string, organiserId: string): 
     type ItemRow = {
         id: string; booking_id: string; quantity: number | null; attendee_name: string | null; attendee_email: string | null
         ticket_type_id: string | null; ticket_type: { name?: string } | null
+        transfer_count?: number | null; transfer_status?: string | null
     }
     const items: ItemRow[] = []
     for (const ids of chunk(bookings.map(b => b.id), CHUNK)) {
         const { data, error } = await serviceClient
             .from('booking_items')
-            .select('id, booking_id, quantity, attendee_name, attendee_email, ticket_type_id, ticket_type:ticket_types(name)')
+            .select('*, ticket_type:ticket_types(name)')
             .in('booking_id', ids)
         if (error) throw error
         items.push(...((data || []) as unknown as ItemRow[]))
@@ -112,6 +117,8 @@ export async function loadEventAttendees(eventId: string, organiserId: string): 
             bookedAt: booking?.created_at || '',
             checkedIn: !!checkedInAt,
             checkedInAt,
+            transferred: (item.transfer_count ?? 0) > 0,
+            transferPending: item.transfer_status === 'pending',
         }))
     })
 

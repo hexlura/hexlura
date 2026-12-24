@@ -1,6 +1,8 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { getRequestUser } from '@/lib/supabase/getRequestUser'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isHeldByBuyer } from '@/lib/tickets/transfer'
+import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 import { resolveDoorStaffContext, isEventAssigned } from '@/lib/checkin/authorize'
 import { checkinLimiter } from '@/lib/rate-limit'
 
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
             const { data, error: biErr } = await adminClient
                 .from('booking_items')
                 .select(`
-                    id, qr_code, attendee_name, quantity,
+                    *,
                     ticket_type:ticket_types(name),
                     booking:bookings(id, status, event_id,
                         event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)
@@ -57,7 +59,7 @@ export async function POST(req: NextRequest) {
             const { data: byQr, error: qrErr } = await adminClient
                 .from('booking_items')
                 .select(`
-                    id, qr_code, attendee_name, quantity,
+                    *,
                     ticket_type:ticket_types(name),
                     booking:bookings(id, status, event_id,
                         event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)
@@ -68,30 +70,65 @@ export async function POST(req: NextRequest) {
             if (qrErr) console.error('Checkin lookup by qr_code failed:', qrErr.message, qrErr.code, 'token:', qr_token)
             bookingItem = byQr
 
+            // A QR that was given away (ticket transfer, migration 098) no longer matches any ticket.
+            // Tell the door why, instead of "not found". A send that ran out of time is given back
+            // first, so the sender's QR works again.
+            if (!bookingItem) {
+                const { data: oldQr } = await adminClient
+                    .from('ticket_transfers')
+                    .select('id, status, booking_id, expires_at')
+                    .eq('from_qr_code', qr_token)
+                    .order('created_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle()
+                if (oldQr?.status === 'pending' && new Date(oldQr.expires_at) <= new Date()) {
+                    await returnExpiredTransfers(oldQr.booking_id)
+                    const { data: restored } = await adminClient
+                        .from('booking_items')
+                        .select(`
+                    *,
+                    ticket_type:ticket_types(name),
+                    booking:bookings(id, status, event_id,
+                        event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)
+                    )
+                `)
+                        .eq('qr_code', qr_token)
+                        .maybeSingle()
+                    bookingItem = restored
+                } else if (oldQr?.status === 'claimed') {
+                    return NextResponse.json({ success: false, message: 'Not valid — this ticket was transferred to someone else. Ask the guest for their new ticket.', code: 'INVALID' })
+                } else if (oldQr?.status === 'pending') {
+                    return NextResponse.json({ success: false, message: 'Not valid — this ticket has been sent to someone else and is waiting to be claimed.', code: 'INVALID' })
+                }
+            }
+
             // Fallback: qr_token might be a booking_ref (old tickets encoded ref instead of UUID)
             if (!bookingItem) {
                 console.log('QR lookup miss, trying as booking_ref:', qr_token)
                 const { data: booking, error: bkErr } = await adminClient
                     .from('bookings')
-                    .select('id, status, event_id, event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)')
+                    .select('id, status, event_id, user_id, event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)')
                     .eq('booking_ref', qr_token)
                     .maybeSingle()
                 if (bkErr) console.error('Checkin booking_ref fallback failed:', bkErr.message)
                 if (booking) {
                     const { data: items } = await adminClient
                         .from('booking_items')
-                        .select('id, qr_code, attendee_name, quantity, ticket_type:ticket_types(name)')
+                        .select('*, ticket_type:ticket_types(name)')
                         .eq('booking_id', (booking as { id: string }).id)
-                        .limit(1)
-                    if (items && items[0]) {
-                        bookingItem = { ...items[0], booking }
+                    // Only a ticket the buyer still holds: one sent to a friend must be scanned with the friend's own QR.
+                    const own = (items || []).find(i => isHeldByBuyer(i as { holder_user_id?: string | null; transfer_status?: string | null }, (booking as { user_id?: string | null }).user_id))
+                    if (own) {
+                        bookingItem = { ...own, booking }
+                    } else if (items && items.length) {
+                        return NextResponse.json({ success: false, message: 'The tickets on this booking were sent to other people. Scan their own QR codes.', code: 'INVALID' })
                     }
                 }
             }
         } else if (booking_ref) {
             const { data: booking, error: refErr } = await adminClient
                 .from('bookings')
-                .select('id, status, event_id, event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)')
+                .select('id, status, event_id, user_id, event:events(id, title, start_at, end_at, status, checkin_start_at, checkin_end_at)')
                 .eq('booking_ref', booking_ref)
                 .maybeSingle()
             if (refErr) console.error('Checkin booking_ref lookup failed:', refErr.message)
@@ -99,12 +136,15 @@ export async function POST(req: NextRequest) {
             if (booking) {
                 const { data: items, error: itemsErr } = await adminClient
                     .from('booking_items')
-                    .select('id, qr_code, attendee_name, quantity, ticket_type:ticket_types(name)')
+                    .select('*, ticket_type:ticket_types(name)')
                     .eq('booking_id', (booking as { id: string }).id)
-                    .limit(1)
                 if (itemsErr) console.error('Checkin items lookup failed:', itemsErr.message)
-                if (items && items[0]) {
-                    bookingItem = { ...items[0], booking }
+                // Only a ticket the buyer still holds: one sent to a friend must be scanned with the friend's own QR.
+                const own = (items || []).find(i => isHeldByBuyer(i as { holder_user_id?: string | null; transfer_status?: string | null }, (booking as { user_id?: string | null }).user_id))
+                if (own) {
+                    bookingItem = { ...own, booking }
+                } else if (items && items.length) {
+                    return NextResponse.json({ success: false, message: 'The tickets on this booking were sent to other people. Scan their own QR codes.', code: 'INVALID' })
                 }
             }
         }
@@ -136,6 +176,11 @@ export async function POST(req: NextRequest) {
                 message: `This ticket is for ${event?.title ?? 'another event'}, not this event`,
                 code: 'WRONG_EVENT',
             })
+        }
+
+        // Step 2b — A ticket that has been sent and not yet claimed has no working QR (ticket transfer).
+        if (bookingItem.transfer_status === 'pending') {
+            return NextResponse.json({ success: false, message: 'This ticket has been sent to someone else and is waiting to be claimed, so it can\u2019t be used yet.', code: 'INVALID' })
         }
 
         // Step 3 — Check event status
@@ -181,15 +226,29 @@ export async function POST(req: NextRequest) {
         // so two near-simultaneous scans of the same ticket can't both succeed (migration 088).
         const groupTotal = bookingItem.quantity > 1 ? bookingItem.quantity : 1
 
-        const { data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin', {
+        // record_checkin_v2 (migration 098) also checks, under the same lock as a ticket transfer,
+        // that the QR we read is still this ticket's QR. Until 098 is applied the function doesn't
+        // exist, so fall back to record_checkin (088) exactly as before.
+        const checkinArgs = {
             p_booking_item_id: bookingItem.id,
             p_group_total: groupTotal,
             p_qr_token: bookingItem.qr_code || booking_ref || 'manual',
             p_checked_in_by: user.id,
+        }
+        let { data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin_v2', {
+            ...checkinArgs,
+            p_expected_qr: bookingItem.qr_code ?? null,
         })
+        if (rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883')) {
+            ({ data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin', checkinArgs))
+        }
 
         if (rpcError) {
             return NextResponse.json({ success: false, message: 'Failed to record check-in', code: 'INVALID' }, { status: 500 })
+        }
+
+        if (rpcRows?.[0]?.rejected) {
+            return NextResponse.json({ success: false, message: 'Not valid — this ticket has just been sent to someone else.', code: 'INVALID' })
         }
 
         const inserted = rpcRows?.[0]

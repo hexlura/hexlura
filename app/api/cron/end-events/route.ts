@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { recordCronRun } from '@/lib/cron-runs'
+import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 
 // Called by Vercel Cron every hour (see vercel.json).
 // Marks any published event whose end_at has passed as 'ended'.
@@ -11,6 +12,10 @@ export async function GET(req: NextRequest) {
     }
 
     const supabase = createServiceClient()
+
+    // Sent tickets nobody claimed by the cut-off go back to their senders (ticket transfer).
+    // Pages also do this when opened; this catches the rest. Never throws.
+    await returnExpiredTransfers()
 
     const now = new Date().toISOString()
 

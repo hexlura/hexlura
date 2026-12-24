@@ -61,6 +61,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         min_age: source.min_age,
         max_tickets_per_order: source.max_tickets_per_order,
         refund_policy: source.refund_policy,
+        // Ticket transfer settings (migration 098) — undefined before it is applied, so left out then.
+        transfers_enabled: source.transfers_enabled,
+        transfer_cutoff_minutes: source.transfer_cutoff_minutes,
+        transfer_max: source.transfer_max,
         total_capacity: source.total_capacity,
     }
 

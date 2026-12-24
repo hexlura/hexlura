@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { reversePromoterEarningsForBooking } from '@/lib/promoter-earnings'
 import { notifyWaitlistForEvent } from '@/lib/waitlist'
+import { notifyHoldersTicketVoided } from '@/lib/tickets/transfer-server'
 
 export type RefundSyncResult = 'ignored' | 'no_booking' | 'partial' | 'already_handled' | 'marked_refunded'
 
@@ -61,6 +62,8 @@ export async function syncRefundedCharge(charge: Stripe.Charge): Promise<RefundS
     // Tickets are voided by the booking status alone (booking_items has no status column; the
     // door scanner rejects any ticket whose booking is 'refunded').
     await reversePromoterEarningsForBooking(booking.id)
+    // Anyone holding a ticket that was sent to them from this order is told it no longer works.
+    await notifyHoldersTicketVoided(booking.id)
 
     // Close any refund request still open for this booking.
     const { error: reqErr } = await supabase

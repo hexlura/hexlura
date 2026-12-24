@@ -47,6 +47,9 @@ export const checkoutUserLimiter = rateLimit({ name: 'checkout-user', windowMs: 
 export const promoLimiter = rateLimit({ name: 'promo-ip', windowMs: 60 * 60 * 1000, max: 20 })
 export const promoterRequestLimiter = rateLimit({ name: 'promoter-request-ip', windowMs: 60 * 60 * 1000, max: 20 })
 export const checkinLimiter = rateLimit({ name: 'checkin-user', windowMs: 60 * 1000, max: 120 }) // per staff member
+// Ticket transfer: sending emails a stranger, so keep it tight per account.
+export const transferSendLimiter = rateLimit({ name: 'transfer-send-user', windowMs: 60 * 60 * 1000, max: 20 })
+export const transferClaimLimiter = rateLimit({ name: 'transfer-claim-user', windowMs: 15 * 60 * 1000, max: 20 })
 
 // Auth
 export const loginIpLimiter = rateLimit({ name: 'login-ip', windowMs: 15 * 60 * 1000, max: 30 })

@@ -8,6 +8,10 @@ import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descr
 import { isRefundWindowOpen } from '@/lib/refund-policy'
 import Link from 'next/link'
 import RefundButton from './refund-button'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { buildTicketRows, type TicketRowItem, type TicketRowsResult } from '@/lib/tickets/transfer-view'
+import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
+import { SendTicketButton, CancelTransferButton } from './transfer-controls'
 import type { Metadata } from 'next'
 
 // DEV-55: tab title for this page (was the site-wide default)
@@ -23,15 +27,65 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         redirect(`/auth/login?next=${encodeURIComponent(`/bookings/${params.ref}`)}`)
     }
 
-    const { data: bookingRaw } = await supabase
+    // events(*) / ticket_types(*): the ticket transfer fields (migration 098) and Child Entry's
+    // link field are read without naming them, so this page works with or without them.
+    const BOOKING_SELECT = '*, event:events(*), items:booking_items(*, ticket_type:ticket_types(*))'
+    const loadOwn = () => supabase
         .from('bookings')
-        .select('*, event:events(title, start_at, end_at, venue_name, venue_address, banner_url, refund_policy, status), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size))')
+        .select(BOOKING_SELECT)
         .eq('booking_ref', params.ref)
         .eq('user_id', user.id)
         .single()
 
+    let { data: bookingRaw } = await loadOwn()
+
+    // A ticket whose claim time ran out comes back before we show the page.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (bookingRaw && ((bookingRaw.items || []) as any[]).some(i => i.transfer_status === 'pending')) {
+        await returnExpiredTransfers(bookingRaw.id)
+        bookingRaw = (await loadOwn()).data
+    }
+
+    if (bookingRaw) {
+        // The buyer's own read (RLS) hides tickets that someone else now holds. The receipt and the
+        // "Sent to …" lines still need them, so read every ticket on the order here, on the server.
+        // Nothing from these rows (QR codes, the friend's email) is passed to the browser.
+        const { data: allItems, error: allItemsErr } = await createAdminClient()
+            .from('booking_items')
+            .select('*, ticket_type:ticket_types(*)')
+            .eq('booking_id', bookingRaw.id)
+        if (allItemsErr) console.error('[booking] items read failed:', allItemsErr.message)
+        if (allItems) bookingRaw.items = allItems
+    }
+
     if (!bookingRaw) {
-        notFound()
+        // Not the buyer: maybe someone sent this user a ticket from this order.
+        const loadHeld = () => createAdminClient()
+            .from('bookings')
+            .select(BOOKING_SELECT)
+            .eq('booking_ref', params.ref)
+            .single()
+        let { data: heldRaw } = await loadHeld()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const mine = (b: any) => ((b?.items || []) as any[]).filter(i => i.holder_user_id === user.id)
+        if (mine(heldRaw).some(i => i.transfer_status === 'pending')) {
+            await returnExpiredTransfers(heldRaw!.id)
+            heldRaw = (await loadHeld()).data
+        }
+        const heldItems = mine(heldRaw)
+        if (!heldRaw || !heldItems.length) notFound()
+        const heldView = await buildTicketRows({
+            bookingId: heldRaw.id,
+            bookingRef: heldRaw.booking_ref,
+            bookingStatus: heldRaw.status,
+            buyerId: heldRaw.user_id,
+            viewerId: user.id,
+            viewerIsAnonymous: !!user.is_anonymous,
+            event: heldRaw.event,
+            items: heldItems as TicketRowItem[],
+            refundOpen: false,
+        })
+        return <HeldTicketsView booking={heldRaw} view={heldView} />
     }
 
     const booking = bookingRaw as Booking
@@ -80,13 +134,28 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
     // DEV-59: paid bookings on a cancelled event stay 'confirmed' until refunded.
     const eventCancelled = booking.status === 'confirmed' && event?.status === 'cancelled'
 
-    const canRefund =
+    const ticketView = await buildTicketRows({
+        bookingId: booking.id,
+        bookingRef: booking.booking_ref,
+        bookingStatus: booking.status,
+        buyerId: booking.user_id,
+        viewerId: user.id,
+        viewerIsAnonymous: !!user.is_anonymous,
+        event: (event ?? null) as unknown as Parameters<typeof buildTicketRows>[0]['event'],
+        items: ((bookingRaw?.items ?? []) as unknown as TicketRowItem[]),
+        refundOpen: !!activeRefund,
+    })
+
+    const refundableIgnoringTransfers =
         booking.status === 'confirmed' &&
         event &&
         hoursUntilEvent > 0 &&
         // A cancelled event can always be refunded, whatever its refund policy (DEV-59).
         (eventCancelled || isRefundWindowOpen(refundPolicy, hoursUntilEvent)) &&
         !activeRefund
+    // Refunds are whole-order and go to the buyer's card, so once a ticket has been sent on the
+    // buyer can't request one here (the database refuses it too, migration 098).
+    const canRefund = refundableIgnoringTransfers && !ticketView.anyTransfer
 
     // Count tickets exactly as the PDF route does (one per group-member row), so every
     // "Ticket N" button points at a PDF that exists. Adding group_size per row counted a
@@ -111,7 +180,6 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         cancelled: 'bg-warm-red/10 text-warm-red',
         refunded: 'bg-warm-amber/15 text-warm-amberText',
     }
-    const downloadBtn = 'px-4 py-2 rounded-full bg-text text-white text-xs font-semibold hover:bg-black transition whitespace-nowrap'
 
     return (
         <section className="max-w-3xl mx-auto">
@@ -205,32 +273,15 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
             {/* Tickets */}
             <div className="bg-card rounded-2xl border border-border shadow-soft p-6 mb-5">
                 <h2 className="font-heading text-lg tracking-wide mb-4">YOUR TICKETS</h2>
-                <div className="space-y-3">
-                    {totalTickets <= 1 ? (
-                        <div className="flex items-center justify-between gap-3 border border-border rounded-xl p-3.5">
-                            <div>
-                                <p className="text-sm font-semibold">Ticket</p>
-                                <p className="text-xs text-muted font-mono">{booking.booking_ref}</p>
-                            </div>
-                            <a href={`/api/tickets/${booking.booking_ref}/pdf`} target="_blank" className={downloadBtn}>
-                                Download PDF
-                            </a>
-                        </div>
-                    ) : (
-                        Array.from({ length: totalTickets }, (_, i) => (
-                            <div key={i} className="flex items-center justify-between gap-3 border border-border rounded-xl p-3.5">
-                                <div>
-                                    <p className="text-sm font-semibold">Ticket {i + 1}</p>
-                                    <p className="text-xs text-muted font-mono">{booking.booking_ref}</p>
-                                </div>
-                                <a href={`/api/tickets/${booking.booking_ref}/pdf?index=${i + 1}`} target="_blank" className={downloadBtn}>
-                                    Download PDF
-                                </a>
-                            </div>
-                        ))
-                    )}
-                </div>
+                <TicketList view={ticketView} bookingRef={booking.booking_ref} eventTitle={event?.title || 'this event'} totalTickets={totalTickets} />
             </div>
+
+            {refundableIgnoringTransfers && ticketView.anyTransfer && (
+                <div className="bg-card rounded-2xl border border-border shadow-soft p-6 mb-5">
+                    <p className="font-semibold text-sm">Need a refund?</p>
+                    <p className="text-xs text-muted">A ticket from this order has been sent to someone else, so a refund can&apos;t be requested here. Please contact the organiser or <span className="font-semibold">support@hexlura.com</span>.</p>
+                </div>
+            )}
 
             {/* Refund request */}
             {canRefund && (
@@ -259,5 +310,90 @@ function RefundBanner({ tone, children }: { tone: 'amber' | 'green' | 'red'; chi
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
             <div>{children}</div>
         </div>
+    )
+}
+
+const downloadBtnClass = 'px-4 py-2 rounded-full bg-text text-white text-xs font-semibold hover:bg-black transition whitespace-nowrap'
+
+function TicketList({ view, bookingRef, eventTitle, totalTickets }: { view: TicketRowsResult; bookingRef: string; eventTitle: string; totalTickets: number }) {
+    if (!view.rows.length) {
+        return <p className="text-sm text-muted">No tickets to show.</p>
+    }
+    let n = 0
+    return (
+        <div className="space-y-3">
+            {view.rows.map(row => {
+                n++
+                const label = totalTickets <= 1 ? 'Ticket' : `Ticket ${n}`
+                return (
+                    <div key={row.itemId} className="flex items-center justify-between gap-3 border border-border rounded-xl p-3.5 flex-wrap">
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold">{label} <span className="font-normal text-muted">· {row.ticketName}</span></p>
+                            {row.state === 'mine' && (
+                                <p className="text-xs text-muted font-mono">{bookingRef}{row.receivedFrom ? <span className="font-sans"> · from {row.receivedFrom}</span> : null}</p>
+                            )}
+                            {row.state === 'pending' && (
+                                <>
+                                    <p className="text-xs text-muted">Sent to {row.sentToName}{row.sentAt ? ` · ${row.sentAt}` : ''}</p>
+                                    <span className="inline-block mt-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-warm-amber/15 text-warm-amberText">Waiting to be claimed</span>
+                                </>
+                            )}
+                            {row.state === 'sent' && (
+                                <>
+                                    <p className="text-xs text-muted">Sent to {row.sentToName} · {row.sentAt}</p>
+                                    <span className="inline-block mt-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-warm-green/15 text-warm-green">Claimed {row.claimedAt}</span>
+                                </>
+                            )}
+                            {row.state === 'mine' && row.sendBlockedText && (
+                                <p className="text-[11px] text-muted mt-1">{row.sendBlockedText}</p>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {row.state === 'mine' && row.canSend && (
+                                <SendTicketButton itemId={row.itemId} ticketName={row.ticketName} eventTitle={eventTitle} cutoffText={view.cutoffText} />
+                            )}
+                            {row.state === 'pending' && row.pendingTransferId && <CancelTransferButton transferId={row.pendingTransferId} />}
+                            {row.pdfHref && (
+                                <a href={row.pdfHref} target="_blank" className={downloadBtnClass}>Download PDF</a>
+                            )}
+                        </div>
+                    </div>
+                )
+            })}
+            {view.cutoffText && view.rows.some(r => r.canSend) && (
+                <p className="text-xs text-muted text-center">You can send tickets to friends until {view.cutoffText} (UK time).</p>
+            )}
+        </div>
+    )
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function HeldTicketsView({ booking, view }: { booking: any; view: TicketRowsResult }) {
+    const event = booking.event
+    const eventDate = event ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }).format(new Date(event.start_at)) : ''
+    const eventTime = event ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }).format(new Date(event.start_at)) : ''
+    const voided = booking.status !== 'confirmed' || event?.status === 'cancelled'
+    const from = view.rows.find(r => r.receivedFrom)?.receivedFrom
+    return (
+        <section className="max-w-3xl mx-auto">
+            <Link href="/bookings" className="text-sm text-muted hover:text-accent mb-2 inline-block">← Back to Bookings</Link>
+            <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+                <div className="min-w-0">
+                    <p className="text-xs text-muted mb-1">{from ? `Sent to you by ${from}` : 'Sent to you'}</p>
+                    <h1 className="font-heading text-3xl tracking-wide">{event?.title || 'Ticket'}</h1>
+                    <p className="text-sm text-muted mt-1">
+                        {formatVenueLine(event?.venue_name, event?.venue_address)}
+                        {eventDate && ` · ${eventDate}, ${eventTime}`}
+                    </p>
+                </div>
+                <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase ${voided ? 'bg-warm-red/10 text-warm-red' : 'bg-warm-green/15 text-warm-green'}`}>
+                    {event?.status === 'cancelled' ? 'event cancelled' : voided ? 'cancelled' : 'confirmed'}
+                </span>
+            </div>
+            <div className="bg-card rounded-2xl border border-border shadow-soft p-6 mb-5">
+                <h2 className="font-heading text-lg tracking-wide mb-4">YOUR TICKETS</h2>
+                <TicketList view={view} bookingRef={booking.booking_ref} eventTitle={event?.title || 'this event'} totalTickets={view.rows.length} />
+            </div>
+        </section>
     )
 }

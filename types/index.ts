@@ -77,6 +77,9 @@ export interface Event {
     min_age: number;
     max_tickets_per_order: number;
     refund_policy: string | null;
+    transfers_enabled?: boolean;
+    transfer_cutoff_minutes?: number;
+    transfer_max?: number;
     total_capacity: number | null;
     created_at: string;
     followers_notified_at?: string | null;
@@ -166,6 +169,9 @@ export interface BookingItem {
     attendee_name: string | null;
     attendee_email: string | null;
     qr_code: string | null;
+    holder_user_id?: string | null;
+    transfer_status?: string | null;
+    transfer_count?: number;
     ticket_type?: TicketType;
 }
 
