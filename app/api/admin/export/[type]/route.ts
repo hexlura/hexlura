@@ -47,11 +47,22 @@ export async function GET(
             .order('confirmed_at', { ascending: false })
         csv = toCSV((data || []) as Record<string, unknown>[])
     } else if (type === 'bookings') {
-        const { data } = await adminClient
+        const cols = 'booking_ref, status, ticket_subtotal_pence, booking_fee_pence, total_pence, payment_method, created_at, confirmed_at'
+        // HX-51 / HX-27: with "How did you hear" and the tracking link once migration 100 is in
+        const withExtras = await adminClient
             .from('bookings')
-            .select('booking_ref, status, ticket_subtotal_pence, booking_fee_pence, total_pence, payment_method, created_at, confirmed_at')
+            .select(`${cols}, heard_from, tracking_link:tracking_links(label)`)
             .order('created_at', { ascending: false })
-        csv = toCSV((data || []) as Record<string, unknown>[])
+        let data = withExtras.data as Record<string, unknown>[] | null
+        if (withExtras.error) {
+            const plain = await adminClient.from('bookings').select(cols).order('created_at', { ascending: false })
+            data = plain.data as Record<string, unknown>[] | null
+        }
+        const rows = (data || []).map(r => {
+            const { tracking_link, ...rest } = r as Record<string, unknown> & { tracking_link?: { label?: string } | null }
+            return 'heard_from' in rest ? { ...rest, tracking_link: tracking_link?.label ?? '' } : rest
+        })
+        csv = toCSV(rows)
     } else if (type === 'payouts') {
         const { data } = await adminClient
             .from('payouts')

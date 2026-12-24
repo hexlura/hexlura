@@ -80,6 +80,11 @@ export interface Event {
     transfers_enabled?: boolean;
     transfer_cutoff_minutes?: number;
     transfer_max?: number;
+    // Migration 100 (HX-19, HX-20)
+    hide_address?: boolean;
+    venue_area?: string | null;
+    faqs?: unknown;
+    lineup?: unknown;
     total_capacity: number | null;
     created_at: string;
     followers_notified_at?: string | null;

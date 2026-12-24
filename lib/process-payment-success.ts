@@ -15,6 +15,9 @@ import { sendMetaEvent } from '@/lib/meta-capi'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
+import { saveBookingExtras } from '@/lib/booking-extras'
+import { parseHeardFrom } from '@/lib/heard-from'
+import { TRACKING_CODE_RE } from '@/lib/tracking-links'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -122,6 +125,12 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
     }
 
     console.log('Booking created:', booking.booking_ref)
+
+    // HX-51 / HX-27: "How did you hear" + tracking link, in a separate best-effort update
+    await saveBookingExtras(booking.id, eventId, {
+        heardFrom: parseHeardFrom(meta.heard_from),
+        trackingCode: meta.tracking_code && TRACKING_CODE_RE.test(meta.tracking_code) ? meta.tracking_code : null,
+    })
 
     // Promoter earnings ledger — best-effort, isolated try/catch.
     // The UNIQUE(booking_id) constraint makes this idempotent on Stripe retries.

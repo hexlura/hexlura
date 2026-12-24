@@ -35,6 +35,8 @@ interface CheckoutState {
     attendeeDetails: AttendeeDetails
     /** Opt-in only — never follow the organiser on the buyer's behalf without this */
     followOrganiser: boolean
+    /** HX-51: optional "How did you hear about us?" answer ('' = not answered) */
+    heardFrom: string
     promo: PromoDiscount | null
     clientSecret: string | null
     paymentIntentId: string | null
@@ -60,6 +62,7 @@ interface CheckoutContextType {
     setEventInfo: (info: { eventId: string; eventTitle: string; eventDate: string; eventTime: string; venueName: string }) => void
     setAttendeeDetails: (details: AttendeeDetails) => void
     setFollowOrganiser: (follow: boolean) => void
+    setHeardFrom: (value: string) => void
     setPromo: (promo: PromoDiscount | null) => void
     setPaymentInfo: (
         clientSecret: string,
@@ -94,6 +97,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
         items: [],
         attendeeDetails: { full_name: '', email: '', phone: '' },
         followOrganiser: false,
+        heardFrom: '',
         promo: null,
         clientSecret: null,
         paymentIntentId: null,
@@ -145,6 +149,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
                 setEventInfo: (info) => setState((s) => ({ ...s, ...info })),
                 setAttendeeDetails: (attendeeDetails) => setState((s) => ({ ...s, attendeeDetails })),
                 setFollowOrganiser: (followOrganiser) => setState((s) => ({ ...s, followOrganiser })),
+                setHeardFrom: (heardFrom) => setState((s) => ({ ...s, heardFrom })),
                 setPromo: (promo) => setState((s) => ({ ...s, promo })),
                 setPaymentInfo: (clientSecret, paymentIntentId, connectedAccountId, cartKey, charged) =>
                     setState((s) => ({

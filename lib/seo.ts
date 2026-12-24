@@ -44,6 +44,7 @@ const STATIC_PAGE_DESCRIPTIONS: Record<string, string> = {
     '/': 'Find and book live events across the UK: club nights, concerts, cultural festivals, comedy and more. Secure tickets with a QR code on your phone.',
     '/events': 'Browse upcoming events across the UK. Filter by city, date, category and price, then book your tickets in a few taps.',
     '/browse': 'Browse upcoming events across the UK by city, date and category, and book your tickets on Hexlura.',
+    '/fees': 'How Hexlura booking fees work: what buyers pay on top of the ticket price, what organisers receive, and when fees are refunded.',
     '/how-it-works': 'How Hexlura works for buyers and organisers: find an event, book securely, get a QR ticket, and check in at the door.',
     '/business': 'Sell tickets for your events with Hexlura. List it, we help you promote it, and manage bookings, check-in and payouts in one place.',
     '/about': 'About Hexlura, the UK event ticketing platform helping organisers sell tickets and buyers discover events near them.',

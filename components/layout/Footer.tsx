@@ -5,6 +5,7 @@ const discoverLinks = [
     { label: 'Events Today', href: '/events?date=today' },
     { label: 'Events This Weekend', href: '/events?date=weekend' },
     { label: 'How It Works', href: '/how-it-works' },
+    { label: 'Booking Fees', href: '/fees' },
 ]
 
 const organiserLinks = [

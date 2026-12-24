@@ -10,6 +10,11 @@ import { Review } from '@/types';
 import LikeButton from '@/components/events/LikeButton';
 import BannerCarousel from '@/components/events/BannerCarousel';
 import PromoterRefCapture from '@/components/events/PromoterRefCapture'
+import TrackingLinkCapture from '@/components/events/TrackingLinkCapture'
+import EventFaqs from '@/components/events/EventFaqs'
+import EventLineup from '@/components/events/EventLineup'
+import { cleanFaqs, cleanLineup } from '@/lib/event-extras'
+import { isAddressHidden, publicArea } from '@/lib/venue-privacy'
 import { MetaPixelViewContent } from '@/components/analytics/MetaPixelEvents';
 import OrganiserBadge from '@/components/organisers/OrganiserBadge';
 
@@ -18,6 +23,8 @@ import { getDynamicPageMetadata } from '@/lib/seo';
 import { getFeeConfig, getOrganiserFeeRules, resolveFeeConfig, calculateBookingFeePerTicket } from '@/lib/fees';
 import { listingTicketTypes } from '@/lib/linked-tickets';
 import { formatVenueAddress } from '@/lib/format-address';
+import { loadCityEvents } from '@/lib/city-pages';
+import CityEventsPage from '@/components/events/CityEventsPage';
 import { buildEventJsonLd, jsonLdScript, shouldEmitEventJsonLd, type JsonLdTicket } from '@/lib/event-jsonld';
 
 export const revalidate = 120;
@@ -45,7 +52,17 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const supabase = createClient();
     const event = await findEventBySlug(supabase, params.slug, 'title, description, banner_url, venue_name, start_at, is_unlisted');
 
-    if (!event) return { title: 'Event Not Found' };
+    if (!event) {
+        // HX-33: /events/<city> when no event has that link
+        const city = await loadCityEvents(params.slug.toLowerCase());
+        if (city) {
+            return getDynamicPageMetadata(`/events/${params.slug.toLowerCase()}`, '/events/[city]', {
+                title: `Events in ${city.name}`,
+                description: `What's on in ${city.name}: ${city.events.length} upcoming event${city.events.length === 1 ? '' : 's'}, from club nights to live music. Book tickets on Hexlura.`,
+            });
+        }
+        return { title: 'Event Not Found' };
+    }
 
     // Unlisted events (demo/review events) stay reachable by direct link but must
     // never be indexed or surfaced by search engines.
@@ -100,6 +117,13 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
             permanentRedirect(`/events/${currentSlug}`);
         }
 
+        // HX-33: a city page, only while that city has public upcoming events
+        const city = await loadCityEvents(slug.toLowerCase());
+        if (city) {
+            if (slug !== slug.toLowerCase()) permanentRedirect(`/events/${slug.toLowerCase()}`);
+            return <CityEventsPage name={city.name} slug={slug.toLowerCase()} events={city.events} />;
+        }
+
         notFound();
     }
 
@@ -140,6 +164,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         { count: followCountRaw },
         { data: followRow },
         { data: promoteAssignmentRow },
+        { count: viewerBookingCount },
     ] = await Promise.all([
         organiser?.id
             // NEW-6: same rule as the organiser's public page - only listed, published or ended
@@ -165,11 +190,30 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                 .eq('promoter.user_id', user.id)
                 .maybeSingle()
             : Promise.resolve({ data: null, error: null }),
+        // HX-19: only needed when the organiser hides the address until booking
+        user && isAddressHidden(event)
+            ? supabase.from('bookings').select('id', { count: 'exact', head: true })
+                .eq('event_id', event.id).eq('user_id', user.id).eq('status', 'confirmed')
+            : Promise.resolve({ count: 0, error: null }),
     ]);
 
     const organiserEventCount = organiserEventCountRaw ?? 0;
     const followCount = followCountRaw ?? 0;
     const userFollowing = !!followRow;
+
+    // HX-19: the street address stays private until booked, unless this viewer has a confirmed
+    // booking for the event or runs it. Everyone else sees the area (or city) only.
+    const isOwnEvent = !!(user && organiser?.user_id === user.id);
+    const hideAddress = isAddressHidden(event) && !isOwnEvent && (viewerBookingCount ?? 0) === 0;
+    const areaText = publicArea(event);
+    const venueAddressText = hideAddress
+        ? (areaText ? `${areaText} · full address on your ticket` : 'Full address on your ticket after booking')
+        : formatVenueAddress(event.venue_address, event.venue_postcode, { venueName: event.venue_name });
+    const mapsQuery = hideAddress
+        ? [areaText, 'UK'].filter(Boolean).join(' ')
+        : `${event.venue_address} ${event.venue_name}`;
+    const faqs = cleanFaqs(event.faqs);
+    const lineup = cleanLineup(event.lineup);
 
     // "Promote this event" button state — hidden for the event's own organiser,
     // declined requesters, and non-published events
@@ -298,6 +342,8 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
             <div className="order-1 lg:order-none max-w-7xl mx-auto px-6 lg:px-10 pb-10">
                 {/* Promoter referral capture: reads ?ref=, sets cookie, logs click. Renders nothing. */}
                 <PromoterRefCapture eventId={event.id} />
+                {/* HX-27: organiser tracking links (?src=CODE). Renders nothing. */}
+                <TrackingLinkCapture eventId={event.id} />
                 <MetaPixelViewContent
                     organiserPixelId={organiser?.meta_pixel_id}
                     eventId={event.id}
@@ -373,16 +419,19 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                             </section>
                         )}
 
+                        {/* HX-20: line-up and FAQs, shown only when the organiser added them */}
+                        {lineup.length > 0 && <EventLineup lineup={lineup} headingClass={headingClass} />}
+
                         {/* Location */}
                         <section className="mb-8">
                             <h2 className={headingClass}>LOCATION</h2>
                             {(() => {
-                                const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue_address + ' ' + event.venue_name)}`;
+                                const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
                                 return (
                                     <div className="bg-card rounded-2xl border border-border shadow-soft p-4 flex items-center justify-between gap-4 flex-wrap">
                                         <div>
                                             <p className="font-semibold text-sm">{event.venue_name}</p>
-                                            <p className="text-xs text-muted">{formatVenueAddress(event.venue_address, event.venue_postcode, { venueName: event.venue_name })}</p>
+                                            <p className="text-xs text-muted">{venueAddressText}</p>
                                         </div>
                                         <a
                                             href={mapsUrl}
@@ -390,12 +439,14 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                                             rel="noopener noreferrer"
                                             className="text-xs font-semibold text-accent hover:underline shrink-0"
                                         >
-                                            Open in Google Maps →
+                                            {hideAddress ? 'See the area on Google Maps →' : 'Open in Google Maps →'}
                                         </a>
                                     </div>
                                 );
                             })()}
                         </section>
+
+                        {faqs.length > 0 && <EventFaqs faqs={faqs} headingClass={headingClass} />}
 
                         {/* Reviews — hidden entirely when there are none (DEV-22) */}
                         {reviews.length > 0 && (
@@ -453,7 +504,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={iconClass}><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
                                 <div>
                                     <p className="text-sm font-semibold">{event.venue_name}</p>
-                                    <p className="text-xs text-muted">{formatVenueAddress(event.venue_address, event.venue_postcode, { venueName: event.venue_name })}</p>
+                                    <p className="text-xs text-muted">{venueAddressText}</p>
                                 </div>
                             </div>
                             {event.checkin_start_at && (() => {

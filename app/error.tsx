@@ -12,6 +12,20 @@ export default function ErrorPage({
 }) {
     useEffect(() => {
         console.error(error)
+        // HX-53: tell the team (admin alert). Message, page path and digest only.
+        try {
+            void fetch('/api/errors/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: String(error?.message || 'Unknown error').slice(0, 500),
+                    digest: error?.digest,
+                    path: window.location.pathname,
+                    stack: String(error?.stack || '').slice(0, 4000),
+                }),
+                keepalive: true,
+            }).catch(() => { /* best effort */ })
+        } catch { /* never let reporting break the error screen */ }
     }, [error])
 
     return (

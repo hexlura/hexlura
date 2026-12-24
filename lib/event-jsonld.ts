@@ -26,6 +26,8 @@ export interface JsonLdEvent {
     venue_address?: string | null
     venue_city?: string | null
     venue_postcode?: string | null
+    hide_address?: boolean | null
+    venue_area?: string | null
     banner_url?: string | null
     banner_images?: string[] | null
 }
@@ -82,9 +84,12 @@ export function buildEventJsonLd(args: {
     })
 
     const address: Record<string, unknown> = { '@type': 'PostalAddress', addressCountry: 'GB' }
-    if (event.venue_address) address.streetAddress = event.venue_address
-    if (event.venue_city) address.addressLocality = event.venue_city
-    if (event.venue_postcode) address.postalCode = event.venue_postcode
+    // HX-19: an organiser who hides the address until booking gets only the area here too
+    const hidden = event.hide_address === true
+    if (!hidden && event.venue_address) address.streetAddress = event.venue_address
+    const locality = hidden ? ((event.venue_area || '').trim() || event.venue_city) : event.venue_city
+    if (locality) address.addressLocality = locality
+    if (!hidden && event.venue_postcode) address.postalCode = event.venue_postcode
 
     const data: Record<string, unknown> = {
         '@context': 'https://schema.org',

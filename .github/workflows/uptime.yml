@@ -1,0 +1,32 @@
+# HX-53: uptime check every 5 minutes (GitHub runs scheduled jobs from the default branch only,
+# and may start them a few minutes late). A failed run is shown in the Actions tab and GitHub
+# emails the repo's notification settings owner. Free, no extra account.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check home, events, health
+        env:
+          SITE: https://www.hexlura.com
+        run: |
+          fail=0
+          for path in / /events /api/health; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A 'HexluraUptime/1.0' "$SITE$path" || echo 000)
+            echo "$path -> $code"
+            if [ "$code" != "200" ]; then fail=1; fi
+          done
+          if [ "$fail" = "1" ]; then
+            echo "::error::Hexlura uptime check failed"
+            exit 1
+          fi

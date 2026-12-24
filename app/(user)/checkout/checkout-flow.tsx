@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { useCheckout } from '@/lib/checkout-context'
 import { createClient } from '@/lib/supabase/client'
 import { formatPence } from '@/lib/fees'
+import { HEARD_FROM_OPTIONS } from '@/lib/heard-from'
 import { fetchGuestCheckoutEnabled } from '@/lib/guest-checkout-client'
 import StepPayment from './step-payment'
 import { MetaPixelInitiateCheckout } from '@/components/analytics/MetaPixelEvents'
@@ -16,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function CheckoutFlow() {
     const searchParams = useSearchParams()
     const router = useRouter()
-    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived, feesReady } = useCheckout()
+    const { state, setItems, setEventInfo, setAttendeeDetails, setFollowOrganiser, setHeardFrom, setPromo, setStep, ticketSubtotalPence, discountPence, bookingFeePence, processingFeePence, lineTotalsPence, totalPence, feesWaived, feesReady } = useCheckout()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     // Shown when the visitor has no session at all — choose to continue as guest
@@ -433,6 +434,22 @@ export default function CheckoutFlow() {
                                 </span>
                             </label>
 
+                            {/* HX-51: optional, never blocks checkout */}
+                            <div className="mb-4">
+                                <label htmlFor="heard-from" className="block text-xs font-semibold text-muted mb-1.5">
+                                    How did you hear about this event? <span className="font-normal">(optional)</span>
+                                </label>
+                                <select
+                                    id="heard-from"
+                                    value={state.heardFrom}
+                                    onChange={e => setHeardFrom(e.target.value)}
+                                    className={fieldClass}
+                                >
+                                    <option value="">Choose one</option>
+                                    {HEARD_FROM_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                </select>
+                            </div>
+
                             {needsDetailsForm && !detailsValid && (
                                 <p className="text-xs text-muted text-center mb-3">Please fill in your name and a valid email above to continue.</p>
                             )}
@@ -477,7 +494,10 @@ export default function CheckoutFlow() {
                             </div>
                             {/* One combined figure; buyers don't need the booking/processing split */}
                             {ticketSubtotalPence - discountPence > 0 && bookingFeePence + processingFeePence > 0 && (
-                                <p className="text-xs text-muted text-right mt-1">incl. {formatPence(bookingFeePence + processingFeePence)} fee</p>
+                                <p className="text-xs text-muted text-right mt-1">
+                                    incl. {formatPence(bookingFeePence + processingFeePence)} fee ·{' '}
+                                    <a href="/fees" target="_blank" rel="noopener noreferrer" className="underline hover:text-accent">How fees work</a>
+                                </p>
                             )}
                             {feesWaived && (
                                 <p className="text-xs text-muted text-right mt-1">No booking fee on a free order</p>

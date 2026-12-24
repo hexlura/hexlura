@@ -6,6 +6,7 @@ import { formatPence } from '@/lib/fees'
 import { RevenueChart, type RevenueRange } from '@/components/organiser/RevenueChart'
 import { resolveOrganiserId } from '@/lib/organiser-access'
 import { generatePayoutsForOrganiser } from '@/lib/generate-payouts'
+import { SetupChecklist, type ChecklistStep } from '@/components/organiser/SetupChecklist'
 
 function fmt(d: string) {
     return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -73,6 +74,39 @@ export default async function OrganiserDashboardPage() {
         }
     } catch (e) {
         console.error('[OrganiserDashboard] booking_items fetch failed:', e)
+    }
+
+    // HX-46: first-time checklist. Each step ticks itself from real data.
+    let checklist: ChecklistStep[] = []
+    try {
+        const [{ data: prof }, { count: linkCount }] = await Promise.all([
+            serviceClient.from('organiser_profiles')
+                .select('logo_url, cover_url, description, stripe_charges_enabled, payout_method, bank_account_number')
+                .eq('id', organiserId).maybeSingle(),
+            serviceClient.from('tracking_links').select('id', { count: 'exact', head: true }).eq('organiser_id', organiserId),
+        ])
+        const firstPublished = events.find(e => e.status === 'published' || e.status === 'ended')
+        checklist = [
+            {
+                key: 'profile', label: 'Add your logo and a short bio', href: '/organiser/settings',
+                done: !!prof && !!(prof.logo_url || prof.cover_url) && !!(prof.description || '').trim(),
+            },
+            {
+                key: 'payout', label: 'Set how you get paid (Stripe or bank)', href: '/organiser/settings',
+                done: !!prof && (!!prof.stripe_charges_enabled || (prof.payout_method === 'bank' && !!prof.bank_account_number)),
+            },
+            { key: 'event', label: 'Create your first event', href: '/organiser/events/new', done: events.length > 0 },
+            {
+                key: 'publish', label: 'Publish it', href: events[0] ? `/organiser/events/${events[0].id}/edit` : '/organiser/events/new',
+                done: !!firstPublished,
+            },
+            {
+                key: 'share', label: 'Share it with a tracking link', href: firstPublished ? `/organiser/events/${firstPublished.id}` : '/organiser/events',
+                done: (linkCount ?? 0) > 0,
+            },
+        ]
+    } catch (e) {
+        console.error('[OrganiserDashboard] checklist failed:', e)
     }
 
     // Auto-generate payout records for completed events
@@ -314,6 +348,8 @@ export default async function OrganiserDashboardPage() {
                     </Link>
                 </div>
             </div>
+
+            {checklist.length > 0 && checklist.some(c => !c.done) && <SetupChecklist steps={checklist} />}
 
             {/* KPIs with sparklines */}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5 mb-6">

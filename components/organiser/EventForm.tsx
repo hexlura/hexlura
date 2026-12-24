@@ -14,6 +14,8 @@ import { DEFAULT_TRANSFER_CUTOFF_MINUTES, DEFAULT_TRANSFER_MAX, TRANSFER_CUTOFF_
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { isPlausibleUrl } from '@/lib/validate-url'
 import { isLinkedTicket, requiredTicketIds, perLinkedTicket, PER_LINKED_MIN, PER_LINKED_MAX } from '@/lib/linked-tickets'
+import { cleanFaqs, cleanLineup, type EventFaq, type LineupEntry } from '@/lib/event-extras'
+import { EventExtrasEditor } from '@/components/organiser/EventExtrasEditor'
 
 const RichTextEditor = dynamic(
     () => import('@/components/editor/RichTextEditor').then(m => m.RichTextEditor),
@@ -262,6 +264,15 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     const [venuePostcode, setVenuePostcode] = useState(event?.venue_postcode || '')
     const [venueLat, setVenueLat] = useState<number | null>((event as { venue_lat?: number | null })?.venue_lat ?? null)
     const [venueLng, setVenueLng] = useState<number | null>((event as { venue_lng?: number | null })?.venue_lng ?? null)
+    // HX-19: keep the street address private until someone books (public sees the area only)
+    const [hideAddress, setHideAddress] = useState(event?.hide_address ?? false)
+    const [venueArea, setVenueArea] = useState(event?.venue_area || '')
+    // HX-20: FAQs and line-up (migration 100)
+    const [faqs, setFaqs] = useState<EventFaq[]>(cleanFaqs(event?.faqs))
+    const [lineup, setLineup] = useState<LineupEntry[]>(cleanLineup(event?.lineup))
+    // Only sent once the event row has these columns, or when the organiser used them, so saving
+    // still works if the app ships before migration 100 is applied.
+    const extrasFieldsKnown = !!event && 'faqs' in event
     const [postcodeStatus, setPostcodeStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
     const [postcodeMsg, setPostcodeMsg] = useState('')
 
@@ -428,7 +439,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         setDirty(true)
     }, [title, category, tags, description, youtubeUrl, startAt, endAt, checkinStartAt, checkinEndAt,
         venueName, venueAddress, venueCity, venuePostcode, minAge, refundPolicy, ticketAvailability,
-        transfersEnabled, transferCutoff, transferMax])
+        transfersEnabled, transferCutoff, transferMax, hideAddress, venueArea, faqs, lineup])
 
     // NEW-4: events saved without a city (copies made before the duplicate fix, and older events)
     // reopened with an empty required City. When that happens, fill it from the saved postcode
@@ -515,6 +526,14 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             // changed from the defaults, so saving still works if the app ships before the migration.
             ...(transferFieldsKnown || transfersEnabled !== true || transferCutoff !== DEFAULT_TRANSFER_CUTOFF_MINUTES || transferMax !== DEFAULT_TRANSFER_MAX
                 ? { transfers_enabled: transfersEnabled, transfer_cutoff_minutes: transferCutoff, transfer_max: transferMax }
+                : {}),
+            ...(extrasFieldsKnown || hideAddress || venueArea.trim() || faqs.length || lineup.length
+                ? {
+                    hide_address: hideAddress,
+                    venue_area: venueArea.trim() || null,
+                    faqs: cleanFaqs(faqs),
+                    lineup: cleanLineup(lineup),
+                }
                 : {}),
         }
     }
@@ -714,6 +733,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (tickets.length === 0 && ticketAvailability !== 'coming_soon') errs.push('At least one ticket type is required')
         if (checkinTimesInvalid) errs.push('Check-in closing time must be after the check-in opening time')
         if (youtubeUrl.trim() && !isPlausibleUrl(youtubeUrl)) errs.push('YouTube link doesn’t look like a valid URL')
+        if (faqs.some(f => (f.q.trim() && !f.a.trim()) || (!f.q.trim() && f.a.trim()))) errs.push('Each FAQ needs both a question and an answer')
         tickets.forEach(tt => {
             if (tt.groupSizeTouched && groupSizeInvalid(tt)) errs.push(`Ticket "${tt.name}": ${GROUP_SIZE_MSG}`)
             errs.push(...linkProblems(tt))
@@ -796,7 +816,8 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         void fetch(`/api/organiser/events/${created.id}/notify-published`, { method: 'POST' })
             .catch(err => console.error('publish notify failed:', err))
 
-        router.push('/organiser/events')
+        // HX-26: a first publish opens the event's page with the share box ready
+        router.push(isDraft ? `/organiser/events/${created.id}?published=1` : '/organiser/events')
     }
 
     // `replaceAt`: swap that image in place (used by the "Replace" button) instead of adding another one.
@@ -1102,6 +1123,17 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                         />
                         <p className="text-xs text-muted mt-1.5">Paste a YouTube link to show a promo video on your event page.</p>
                     </div>
+                    {/* HX-20 */}
+                    <div className="sm:col-span-2">
+                        <EventExtrasEditor
+                            faqs={faqs}
+                            setFaqs={setFaqs}
+                            lineup={lineup}
+                            setLineup={setLineup}
+                            inputClass={inputClass}
+                            labelClass={labelClass}
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -1156,6 +1188,28 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                     <div className="sm:col-span-2">
                         <label className={labelClass}>Address Line 1</label>
                         <input type="text" value={venueAddress} onChange={e => setVenueAddress(e.target.value)} className={inputClass} placeholder="Street address" />
+                        {/* HX-19 */}
+                        <label className="flex items-start gap-3 cursor-pointer mt-3">
+                            <input
+                                type="checkbox"
+                                checked={hideAddress}
+                                onChange={e => setHideAddress(e.target.checked)}
+                                className="mt-0.5 h-4 w-4 rounded border-border accent-[#E63950]"
+                            />
+                            <span className="text-xs text-muted">
+                                <span className="font-semibold text-text">Hide the address until booking.</span> Your event page shows only the area. Buyers see the full address on their booking and ticket.
+                            </span>
+                        </label>
+                        {hideAddress && (
+                            <input
+                                type="text"
+                                value={venueArea}
+                                onChange={e => setVenueArea(e.target.value.slice(0, 60))}
+                                className={`${inputClass} mt-2`}
+                                placeholder={`Area to show, e.g. East London (blank shows ${venueCity.trim() || 'the city'})`}
+                                aria-label="Area to show instead of the address"
+                            />
+                        )}
                     </div>
                     <div>
                         <label className={labelClass}>Postcode *</label>

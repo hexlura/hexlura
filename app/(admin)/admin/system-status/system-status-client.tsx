@@ -23,6 +23,15 @@ export type IncidentRow = {
     description: string
 }
 
+export type ErrorEventRow = {
+    id: string
+    created_at: string
+    source: 'client' | 'server' | 'uptime'
+    message: string
+    path: string | null
+    digest: string | null
+}
+
 interface Props {
     services: ServiceCheck[]
     cronRuns: CronRunRow[]
@@ -30,6 +39,8 @@ interface Props {
     checkinsLast24h: number
     deployment: { sha: string; ref: string; env: string }
     incidents: IncidentRow[]
+    recentErrors?: ErrorEventRow[]
+    errorsLast24h?: number | null
 }
 
 const DOT: Record<ServiceCheck['status'], string> = {
@@ -69,7 +80,7 @@ function ServiceCard({ check }: { check: ServiceCheck }) {
     )
 }
 
-export function SystemStatusClient({ services, cronRuns, lastBookingAt, checkinsLast24h, deployment, incidents }: Props) {
+export function SystemStatusClient({ services, cronRuns, lastBookingAt, checkinsLast24h, deployment, incidents, recentErrors = [], errorsLast24h = null }: Props) {
     const router = useRouter()
     const [refreshing, setRefreshing] = useState(false)
 
@@ -172,6 +183,33 @@ export function SystemStatusClient({ services, cronRuns, lastBookingAt, checkins
                     <p className="font-mono text-2xl font-medium text-text">{checkinsLast24h}</p>
                     <p className="text-[11px] text-muted mt-1">in the last 24h</p>
                 </div>
+            </div>
+
+            {/* HX-53: errors the site reported. The first of each kind per hour also alerts admins in-app. */}
+            <div className="bg-card border border-border rounded-2xl shadow-soft overflow-hidden mb-8">
+                <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
+                    <h2 className="font-heading text-xl text-text tracking-wide">RECENT ERRORS</h2>
+                    <span className="text-xs text-muted">
+                        {errorsLast24h === null ? 'Error log not set up yet' : `${errorsLast24h} in the last 24h`}
+                    </span>
+                </div>
+                {recentErrors.length === 0 ? (
+                    <p className="px-6 py-4 text-sm text-muted">No errors recorded.</p>
+                ) : (
+                    <div className="divide-y divide-border">
+                        {recentErrors.map(err => (
+                            <div key={err.id} className="px-6 py-3">
+                                <div className="flex items-start justify-between gap-4">
+                                    <p className="text-sm font-semibold text-text break-words min-w-0">{err.message}</p>
+                                    <span className="text-[11px] text-muted whitespace-nowrap shrink-0">{timeAgo(err.created_at)}</span>
+                                </div>
+                                <p className="text-[11px] text-muted mt-0.5 break-all">
+                                    {err.source}{err.path ? ` · ${err.path}` : ''}{err.digest ? ` · digest ${err.digest}` : ''}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="bg-card border border-border rounded-2xl shadow-soft overflow-hidden">

@@ -62,3 +62,7 @@ export const verifyEmailLimiter = rateLimit({ name: 'verify-email', windowMs: 60
 // Forms
 export const contactIpLimiter = rateLimit({ name: 'contact-ip', windowMs: 60 * 60 * 1000, max: 5 })
 export const supportUserLimiter = rateLimit({ name: 'support-user', windowMs: 60 * 60 * 1000, max: 10 })
+
+// HX-27 / HX-53: public, best-effort beacons
+export const trackVisitLimiter = rateLimit({ name: 'track-visit-ip', windowMs: 60 * 60 * 1000, max: 60 })
+export const errorReportLimiter = rateLimit({ name: 'error-report-ip', windowMs: 60 * 60 * 1000, max: 20 })

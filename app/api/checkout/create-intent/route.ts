@@ -16,6 +16,9 @@ import { findPromoByCode } from '@/lib/promo-lookup'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
 import { checkLinkedTickets, isLinkedTicket, type LinkableTicket } from '@/lib/linked-tickets'
+import { parseHeardFrom } from '@/lib/heard-from'
+import { TRACKING_COOKIE, trackingCodeForEvent } from '@/lib/tracking-links'
+import { saveBookingExtras } from '@/lib/booking-extras'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -28,6 +31,7 @@ interface CreateIntentRequest {
     promo_code?: string
     promoter_code?: string
     follow_organiser?: boolean
+    heard_from?: string
     attendee_details: {
         full_name: string
         email: string
@@ -52,6 +56,9 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json()) as CreateIntentRequest
     const { event_id, promo_code, attendee_details, promoter_code, follow_organiser } = body
+    // HX-51 / HX-27: optional extras, saved on the booking after it exists (never block a sale)
+    const heardFrom = parseHeardFrom(body.heard_from)
+    const trackingCode = trackingCodeForEvent(request.cookies.get(TRACKING_COOKIE)?.value, event_id)
 
     if (!event_id || !attendee_details?.full_name || !attendee_details?.email) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
@@ -418,6 +425,8 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Failed to create booking' }, { status: 500 })
         }
 
+        await saveBookingExtras(booking.id, event_id, { heardFrom, trackingCode })
+
         // Record the redemption (uses_count was already claimed atomically above) so
         // max_uses_per_customer is enforced on future checkouts.
         if (promoCodeId) {
@@ -648,6 +657,8 @@ export async function POST(request: NextRequest) {
                 promoter_commission_pence: promoterCommissionPence !== null ? String(promoterCommissionPence) : '',
                 promoter_commission_withheld_pence: String(commissionWithheldPence),
                 follow_organiser: follow_organiser ? 'true' : 'false',
+                heard_from: heardFrom || '',
+                tracking_code: trackingCode || '',
                 // Meta Conversions API matching data — read back in processPaymentIntentSucceeded
                 // (the webhook has no browser, so cookies/IP/UA must be captured here).
                 // HX-54: only when the buyer pressed Accept on the cookie banner. Declined or no

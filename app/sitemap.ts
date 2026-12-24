@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { listCityPages } from '@/lib/city-pages'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.hexlura.com'
 
@@ -16,6 +17,7 @@ const STATIC_PAGES: { path: string; priority: number }[] = [
     { path: '/terms', priority: 0.3 },
     { path: '/privacy', priority: 0.3 },
     { path: '/refund-policy', priority: 0.3 },
+    { path: '/fees', priority: 0.3 },
     { path: '/cookies', priority: 0.2 },
 ]
 
@@ -62,5 +64,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.5,
     }))
 
-    return [...staticEntries, ...eventEntries, ...organiserEntries]
+    // HX-33: only cities that have public upcoming events right now
+    const cityEntries: MetadataRoute.Sitemap = (await listCityPages().catch(() => [])).map(c => ({
+        url: `${SITE_URL}/events/${c.slug}`,
+        changeFrequency: 'daily',
+        priority: 0.6,
+    }))
+
+    return [...staticEntries, ...cityEntries, ...eventEntries, ...organiserEntries]
 }

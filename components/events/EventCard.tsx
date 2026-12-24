@@ -7,6 +7,7 @@ import { Event } from '@/types';
 import { buyerTicketPrice } from '@/lib/fees';
 import { useListingFees } from '@/lib/fee-context';
 import { formatVenueLine } from '@/lib/format-address';
+import { isAddressHidden, publicArea } from '@/lib/venue-privacy';
 import { listingTicketTypes } from '@/lib/linked-tickets';
 
 interface EventCardProps {
@@ -48,7 +49,10 @@ export default function EventCard({ event, compact = false, priority = false, st
     }).format(new Date(event.start_at)).replace(',', '');
 
     // DEV-18: venue name plus the first address part, without repeats ("Coventry, Coventry")
-    const venueLine = formatVenueLine(event.venue_name, event.venue_address, { firstPartOnly: true });
+    // HX-19: a hidden address shows only the area (or city) after the venue name
+    const venueLine = isAddressHidden(event)
+        ? [event.venue_name, publicArea(event)].filter(Boolean).join(', ')
+        : formatVenueLine(event.venue_name, event.venue_address, { firstPartOnly: true });
 
     const isEventEnded = ended || (event.end_at ? new Date(event.end_at) < new Date() : false);
     const isFree = visibleTypes.length > 0 && Math.max(...visibleTypes.map(t => t.price_pence)) === 0;

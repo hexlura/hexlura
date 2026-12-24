@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { getStripe } from '@/lib/stripe'
-import { SystemStatusClient, type ServiceCheck, type CronRunRow, type IncidentRow } from './system-status-client'
+import { SystemStatusClient, type ServiceCheck, type CronRunRow, type IncidentRow, type ErrorEventRow } from './system-status-client'
 
 async function checkDatabase(): Promise<ServiceCheck> {
     const started = Date.now()
@@ -87,6 +87,18 @@ export default async function SystemStatusPage() {
         .select('id', { count: 'exact', head: true })
         .gte('checked_in_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
 
+    // HX-53: newest site/server errors (migration 100). Missing table = empty list, logged.
+    const { data: errorRows, error: errorRowsErr } = await adminClient
+        .from('error_events')
+        .select('id, created_at, source, message, path, digest')
+        .order('created_at', { ascending: false })
+        .limit(20)
+    if (errorRowsErr) console.error('[system-status] error_events read failed:', errorRowsErr.message)
+    const { count: errorsLast24h } = await adminClient
+        .from('error_events')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+
     const services: ServiceCheck[] = [db, stripeApi, stripeWebhooks, resend]
 
     const deployment = {
@@ -119,6 +131,8 @@ export default async function SystemStatusPage() {
             checkinsLast24h={checkinsLast24h ?? 0}
             deployment={deployment}
             incidents={incidents}
+            recentErrors={(errorRows || []) as ErrorEventRow[]}
+            errorsLast24h={errorRowsErr ? null : (errorsLast24h ?? 0)}
         />
     )
 }
