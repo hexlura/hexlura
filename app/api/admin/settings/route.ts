@@ -107,6 +107,8 @@ export async function POST(request: NextRequest) {
     // The WhatsApp icon lives in the root layout and the contact page shows the number — drop every cached
     // copy so an admin change appears straight away instead of after the pages' normal refresh time.
     if (key.startsWith('whatsapp_')) revalidatePath('/', 'layout')
+    // The public fees page (/fees) shows the live fee values: refresh it as soon as a fee changes.
+    if (key.startsWith('booking_fee_') || key === 'order_processing_fee_pence') revalidatePath('/fees')
 
     return NextResponse.json({ success: true })
 }
