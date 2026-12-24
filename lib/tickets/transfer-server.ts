@@ -86,19 +86,19 @@ export async function sendTransferOfferEmail(args: {
 export async function sendTransferClaimedEmails(transferId: string): Promise<void> {
     try {
         const admin = createAdminClient()
-        const { data: t } = await admin
+        const { data: t, error: tErr } = await admin
             .from('ticket_transfers')
             .select('id, from_user_id, from_name, to_name, to_user_id, booking_item_id, booking_id')
             .eq('id', transferId)
             .single()
-        if (!t) return
+        if (tErr || !t) { console.error('[transfer] claimed emails: transfer read failed:', tErr?.message); return }
 
-        const { data: item } = await admin
+        const { data: item, error: itemErr } = await admin
             .from('booking_items')
             .select('id, qr_code, attendee_name, attendee_email, ticket_type:ticket_types(name), booking:bookings(booking_ref, event:events(title, category, start_at, end_at, venue_name, venue_address, organiser_id))')
             .eq('id', t.booking_item_id)
             .single()
-        if (!item) return
+        if (itemErr || !item) { console.error('[transfer] claimed emails: ticket read failed:', itemErr?.message); return }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const it = item as any
         const event = it.booking?.event as EventRow & { category?: string; end_at?: string | null; organiser_id?: string } | null
@@ -174,7 +174,11 @@ export async function returnExpiredTransfers(bookingId?: string): Promise<void> 
     try {
         const admin = createAdminClient()
         const { data: ids, error } = await admin.rpc('transfer_return_expired', { p_booking_id: bookingId ?? null })
-        if (error) { console.error('[transfer] return expired failed:', error.message); return }
+        if (error) {
+            // PGRST202 = function not there yet (migration 098 not applied): nothing to return.
+            if (error.code !== 'PGRST202') console.error('[transfer] return expired failed:', error.message)
+            return
+        }
         const returned = (ids as unknown as string[] | null) ?? []
         for (const id of returned) await notifyReturned(typeof id === 'string' ? id : (id as { transfer_return_expired?: string }).transfer_return_expired ?? '')
     } catch (err) {
@@ -186,19 +190,21 @@ async function notifyReturned(transferId: string): Promise<void> {
     if (!transferId) return
     const admin = createAdminClient()
     // Claim the right to notify, so two callers can't both email.
-    const { data: rows } = await admin
+    const { data: rows, error: claimErr } = await admin
         .from('ticket_transfers')
         .update({ return_notified_at: new Date().toISOString() })
         .eq('id', transferId)
         .is('return_notified_at', null)
         .select('from_user_id, from_name, to_name, booking_item_id')
+    if (claimErr) { console.error('[transfer] returned notice failed:', claimErr.message); return }
     const t = rows?.[0]
     if (!t) return
-    const { data: item } = await admin
+    const { data: item, error: itemErr } = await admin
         .from('booking_items')
         .select('ticket_type:ticket_types(name), booking:bookings(event:events(title, start_at, venue_name, venue_address))')
         .eq('id', t.booking_item_id)
         .single()
+    if (itemErr) { console.error('[transfer] returned notice: ticket read failed:', itemErr.message); return }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const it = item as any
     const event = it?.booking?.event as EventRow | null
@@ -232,27 +238,31 @@ async function notifyReturned(transferId: string): Promise<void> {
  * When an order is refunded, anyone holding a ticket that was sent to them from it
  * is told their ticket no longer works. No-op for orders without transfers.
  */
-export async function notifyHoldersTicketVoided(bookingId: string): Promise<void> {
+export async function notifyHoldersTicketVoided(bookingId: string, opts: { email?: boolean } = {}): Promise<void> {
+    const sendEmail = opts.email !== false
     try {
         const admin = createAdminClient()
-        const { data: booking } = await admin
+        const { data: booking, error: bErr } = await admin
             .from('bookings')
             .select('user_id, event:events(title, start_at, venue_name, venue_address)')
             .eq('id', bookingId)
             .single()
+        if (bErr) { console.error('[transfer] voided notice: booking read failed:', bErr.message); return }
         if (!booking) return
-        const { data: items } = await admin
+        const { data: items, error: iErr } = await admin
             .from('booking_items')
             .select('*, ticket_type:ticket_types(name)')
             .eq('booking_id', bookingId)
             .not('holder_user_id', 'is', null)
+        // 42703 = column missing (migration 098 not applied yet): nothing can have been sent then.
+        if (iErr) { if (iErr.code !== '42703') console.error('[transfer] voided notice: items read failed:', iErr.message); return }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const held = ((items || []) as any[]).filter(i => i.holder_user_id && i.holder_user_id !== booking.user_id)
         if (!held.length) return
         const event = booking.event as unknown as EventRow | null
         if (!event) return
         for (const i of held) {
-            if (i.attendee_email) {
+            if (sendEmail && i.attendee_email) {
                 try {
                     const html = await render(TransferVoidedEmail({ ...eventBits(event, i.ticket_type?.name ?? 'Ticket'), holderName: i.attendee_name || 'there' }))
                     const { error } = await resend().emails.send({

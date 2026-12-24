@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateTicketsPdf, type TicketPdfData } from '@/lib/tickets/generateTicketPdf'
 import { isHeldByBuyer } from '@/lib/tickets/transfer'
+import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 
 export async function GET(
     request: Request,
@@ -124,6 +125,17 @@ export async function GET(
 
     if (!booking) {
         return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+    }
+
+    // A sent ticket whose claim time has passed comes back to the sender before we decide what to show.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (((booking.items || []) as any[]).some(i => i.transfer_status === 'pending')) {
+        await returnExpiredTransfers(booking.id)
+        const { data: fresh } = await createAdminClient()
+            .from('booking_items')
+            .select('*, ticket_type:ticket_types(name, is_group, group_size)')
+            .eq('booking_id', booking.id)
+        if (fresh) booking.items = fresh
     }
 
     // Fallback holder name if a ticket has no attendee_name/attendee_email of its own —

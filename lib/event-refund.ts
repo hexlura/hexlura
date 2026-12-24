@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { reversePromoterEarningsForBooking } from '@/lib/promoter-earnings'
 import { sendEventCancelledEmail } from '@/lib/email'
+import { notifyHoldersTicketVoided } from '@/lib/tickets/transfer-server'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { refundPayment } from '@/lib/stripe-refund'
 import { isFreeBooking, isStripePaymentIntent } from '@/lib/payment-intent'
@@ -80,6 +81,9 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
         // its promoter earnings — doing that twice would double a clawback.
         const { data: flipped } = await adminClient.from('bookings').update({ status: 'refunded' }).eq('id', booking.id).neq('status', 'refunded').select('id')
         if (flipped && flipped.length > 0) await reversePromoterEarningsForBooking(booking.id)
+        // People holding a ticket sent to them from this order get an in-app notice; the event
+        // cancellation email below already reaches them by email.
+        if (flipped && flipped.length > 0) await notifyHoldersTicketVoided(booking.id, { email: false })
 
         if (booking.user_id) {
             // Awaited: a Supabase query only runs when awaited, so the old `void` insert never saved.

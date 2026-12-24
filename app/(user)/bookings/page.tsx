@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 import { redirect } from 'next/navigation'
 import { Booking } from '@/types'
 import BookingTabs from './booking-tabs'
@@ -15,6 +16,9 @@ export default async function BookingsPage() {
         redirect('/auth/login?next=/bookings')
     }
 
+    // Sent tickets nobody claimed in time come back before we list anything (ticket transfer).
+    await returnExpiredTransfers()
+
     const { data: bookingsRaw } = await supabase
         .from('bookings')
         .select('*, event:events(title, start_at, end_at, venue_name, venue_address, banner_url, category, status)')
@@ -26,10 +30,12 @@ export default async function BookingsPage() {
     // Tickets someone else sent to this user (ticket transfer, migration 098). Shown with the
     // order's reference but none of the buyer's payment details. Read with the service role
     // because the order isn't this user's; filtered to tickets this user holds.
-    const { data: heldItems } = await createAdminClient()
+    const { data: heldItems, error: heldErr } = await createAdminClient()
         .from('booking_items')
         .select('*, booking:bookings(id, booking_ref, user_id, status, created_at, event:events(title, start_at, end_at, venue_name, venue_address, banner_url, category, status))')
         .eq('holder_user_id', user.id)
+    // 42703 = column missing (migration 098 not applied yet): nobody can have sent this user a ticket.
+    if (heldErr && heldErr.code !== '42703') console.error('[bookings] sent-to-you tickets read failed:', heldErr.message)
     const receivedMap = new Map<string, Booking>()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const item of (heldItems || []) as any[]) {

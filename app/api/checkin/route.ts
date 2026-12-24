@@ -226,15 +226,29 @@ export async function POST(req: NextRequest) {
         // so two near-simultaneous scans of the same ticket can't both succeed (migration 088).
         const groupTotal = bookingItem.quantity > 1 ? bookingItem.quantity : 1
 
-        const { data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin', {
+        // record_checkin_v2 (migration 098) also checks, under the same lock as a ticket transfer,
+        // that the QR we read is still this ticket's QR. Until 098 is applied the function doesn't
+        // exist, so fall back to record_checkin (088) exactly as before.
+        const checkinArgs = {
             p_booking_item_id: bookingItem.id,
             p_group_total: groupTotal,
             p_qr_token: bookingItem.qr_code || booking_ref || 'manual',
             p_checked_in_by: user.id,
+        }
+        let { data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin_v2', {
+            ...checkinArgs,
+            p_expected_qr: bookingItem.qr_code ?? null,
         })
+        if (rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883')) {
+            ({ data: rpcRows, error: rpcError } = await adminClient.rpc('record_checkin', checkinArgs))
+        }
 
         if (rpcError) {
             return NextResponse.json({ success: false, message: 'Failed to record check-in', code: 'INVALID' }, { status: 500 })
+        }
+
+        if (rpcRows?.[0]?.rejected) {
+            return NextResponse.json({ success: false, message: 'Not valid — this ticket has just been sent to someone else.', code: 'INVALID' })
         }
 
         const inserted = rpcRows?.[0]

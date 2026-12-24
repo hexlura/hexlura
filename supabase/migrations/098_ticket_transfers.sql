@@ -13,8 +13,11 @@
 --   * Claim: only the account whose email matches the one the ticket was sent to. The ticket
 --     gets another fresh qr_code, holder_user_id = recipient, attendee name/email = recipient.
 --   * Cancel (sender, before claim) or expiry (cut-off reached): the sender's QR comes back.
---   * Every send/claim/cancel takes the same advisory lock as record_checkin (088), so a
---     ticket can't be checked in and sent at the same moment, or claimed twice.
+--   * Send/claim/cancel take the same advisory lock as check-in. record_checkin_v2 (below)
+--     re-checks under that lock that the scanned QR is still the ticket's current QR and that
+--     it isn't waiting to be claimed, so a scan and a send can't both win.
+--   * The buyer can no longer read a ticket row once someone else holds it (policy change
+--     below), so a friend's new QR and email never reach the buyer's browser.
 --
 -- All functions are service-role only (called from /api/transfers/*), never from the browser.
 -- Idempotent.
@@ -245,7 +248,7 @@ BEGIN
 
   PERFORM pg_advisory_xact_lock(hashtext(t.booking_item_id::text));
 
-  SELECT bi.transfer_status, b.status AS booking_status, e.status AS event_status
+  SELECT bi.transfer_status, b.status AS booking_status, e.status AS event_status, e.transfers_enabled
     INTO r
     FROM public.booking_items bi
     JOIN public.bookings b ON b.id = bi.booking_id
@@ -257,6 +260,10 @@ BEGIN
     RETURN QUERY SELECT t.id, t.booking_item_id, 'no_longer_available'; RETURN; END IF;
   IF r.booking_status <> 'confirmed' OR r.event_status <> 'published' THEN
     RETURN QUERY SELECT t.id, t.booking_item_id, 'no_longer_available'; RETURN; END IF;
+  IF NOT r.transfers_enabled THEN
+    -- The organiser turned transfers off after it was sent: give it straight back to the sender.
+    PERFORM public.transfer_ticket_end(t.id, NULL, 'cancelled');
+    RETURN QUERY SELECT t.id, t.booking_item_id, 'transfers_off'; RETURN; END IF;
 
   UPDATE public.booking_items
      SET holder_user_id = p_user,
@@ -274,6 +281,69 @@ BEGIN
   RETURN QUERY SELECT t.id, t.booking_item_id, NULL::text;
 END;
 $$;
+
+-- ── Check-in that knows about transfers ─────────────────────────────────────────────────────
+-- Same as record_checkin (088), plus, under the same lock: the ticket's QR must still be the
+-- one that was read (p_expected_qr) and it must not be waiting to be claimed. If a send landed
+-- between the read and the lock, nothing is inserted and rejected says why.
+CREATE OR REPLACE FUNCTION public.record_checkin_v2(
+  p_booking_item_id uuid,
+  p_group_total int,
+  p_qr_token text,
+  p_checked_in_by uuid,
+  p_expected_qr text
+)
+RETURNS TABLE (
+  id uuid,
+  group_index int,
+  group_total int,
+  checked_in_at timestamptz,
+  rejected text
+)
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_scanned_count int;
+  v_item record;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext(p_booking_item_id::text));
+
+  SELECT bi.qr_code, bi.transfer_status INTO v_item FROM public.booking_items bi WHERE bi.id = p_booking_item_id;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT NULL::uuid, NULL::int, NULL::int, NULL::timestamptz, 'not_found'::text; RETURN;
+  END IF;
+  IF v_item.transfer_status IS NOT NULL OR v_item.qr_code IS DISTINCT FROM p_expected_qr THEN
+    RETURN QUERY SELECT NULL::uuid, NULL::int, NULL::int, NULL::timestamptz, 'transferred'::text; RETURN;
+  END IF;
+
+  SELECT count(*) INTO v_scanned_count
+  FROM public.checkins c
+  WHERE c.booking_item_id = p_booking_item_id;
+
+  IF v_scanned_count >= p_group_total THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  INSERT INTO public.checkins (booking_item_id, qr_token, checked_in_by, group_index, group_total)
+  VALUES (p_booking_item_id, p_qr_token, p_checked_in_by, v_scanned_count + 1, p_group_total)
+  RETURNING checkins.id, checkins.group_index, checkins.group_total, checkins.checked_in_at, NULL::text;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_checkin_v2(uuid, int, text, uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_checkin_v2(uuid, int, text, uuid, text) TO service_role;
+
+-- ── The buyer stops seeing a ticket once someone else holds it ──────────────────────────────
+-- Same rule as before (rows of the buyer's own bookings) plus: not a row someone else now
+-- holds. Every row today has holder_user_id NULL, so nothing changes for existing tickets.
+DROP POLICY IF EXISTS "Users can select own booking items" ON public.booking_items;
+CREATE POLICY "Users can select own booking items" ON public.booking_items FOR SELECT
+USING (
+  EXISTS (SELECT 1 FROM public.bookings b WHERE b.id = booking_items.booking_id AND b.user_id = auth.uid())
+  AND (booking_items.holder_user_id IS NULL OR booking_items.holder_user_id = auth.uid())
+);
 
 REVOKE ALL ON FUNCTION public.transfer_ticket_send(uuid, uuid, text, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.transfer_ticket_end(uuid, uuid, text) FROM PUBLIC, anon, authenticated;

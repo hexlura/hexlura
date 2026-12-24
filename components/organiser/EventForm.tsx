@@ -270,6 +270,7 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     const [transfersEnabled, setTransfersEnabled] = useState(event?.transfers_enabled ?? true)
     const [transferCutoff, setTransferCutoff] = useState(event?.transfer_cutoff_minutes ?? DEFAULT_TRANSFER_CUTOFF_MINUTES)
     const [transferMax, setTransferMax] = useState(event?.transfer_max ?? DEFAULT_TRANSFER_MAX)
+    const transferFieldsKnown = !!event && 'transfers_enabled' in event
     const [ticketAvailability, setTicketAvailability] = useState<'on_sale' | 'coming_soon'>(event?.ticket_availability || 'on_sale')
     const [isUnlisted, setIsUnlisted] = useState(event?.is_unlisted ?? false)
     const [unlistedSaving, setUnlistedSaving] = useState(false)
@@ -477,9 +478,11 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             max_tickets_per_order: maxTicketsPerOrder,
             refund_policy: refundPolicy,
             ticket_availability: ticketAvailability,
-            transfers_enabled: transfersEnabled,
-            transfer_cutoff_minutes: transferCutoff,
-            transfer_max: transferMax,
+            // Ticket transfer settings (migration 098). Only sent once the event row has them, or when
+            // changed from the defaults, so saving still works if the app ships before the migration.
+            ...(transferFieldsKnown || transfersEnabled !== true || transferCutoff !== DEFAULT_TRANSFER_CUTOFF_MINUTES || transferMax !== DEFAULT_TRANSFER_MAX
+                ? { transfers_enabled: transfersEnabled, transfer_cutoff_minutes: transferCutoff, transfer_max: transferMax }
+                : {}),
         }
     }
 

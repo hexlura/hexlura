@@ -46,6 +46,18 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         bookingRaw = (await loadOwn()).data
     }
 
+    if (bookingRaw) {
+        // The buyer's own read (RLS) hides tickets that someone else now holds. The receipt and the
+        // "Sent to …" lines still need them, so read every ticket on the order here, on the server.
+        // Nothing from these rows (QR codes, the friend's email) is passed to the browser.
+        const { data: allItems, error: allItemsErr } = await createAdminClient()
+            .from('booking_items')
+            .select('*, ticket_type:ticket_types(*)')
+            .eq('booking_id', bookingRaw.id)
+        if (allItemsErr) console.error('[booking] items read failed:', allItemsErr.message)
+        if (allItems) bookingRaw.items = allItems
+    }
+
     if (!bookingRaw) {
         // Not the buyer: maybe someone sent this user a ticket from this order.
         const loadHeld = () => createAdminClient()
@@ -322,7 +334,7 @@ function TicketList({ view, bookingRef, eventTitle, totalTickets }: { view: Tick
                             )}
                             {row.state === 'pending' && (
                                 <>
-                                    <p className="text-xs text-muted">Sent to {row.sentToName} · {row.sentAt}</p>
+                                    <p className="text-xs text-muted">Sent to {row.sentToName}{row.sentAt ? ` · ${row.sentAt}` : ''}</p>
                                     <span className="inline-block mt-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-warm-amber/15 text-warm-amberText">Waiting to be claimed</span>
                                 </>
                             )}

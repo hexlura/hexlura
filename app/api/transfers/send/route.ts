@@ -13,6 +13,9 @@ export async function POST(request: Request) {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 })
+    if (user.is_anonymous || !user.email) {
+        return NextResponse.json({ error: 'Create a Hexlura account to send this ticket to a friend.' }, { status: 403 })
+    }
 
     const { success } = await transferSendLimiter(user.id)
     if (!success) return NextResponse.json({ error: 'Too many tickets sent in a short time. Please try again later.' }, { status: 429 })
@@ -24,16 +27,20 @@ export async function POST(request: Request) {
     const toName = normaliseName(body.to_name)
     const toEmail = normaliseEmail(body.to_email)
     if (!itemId || !toName || !toEmail) return NextResponse.json({ error: transferErrorMessage('bad_input') }, { status: 400 })
-    if (user.email && toEmail === user.email.toLowerCase()) {
+    if (toEmail === user.email.toLowerCase()) {
         return NextResponse.json({ error: transferErrorMessage('same_person') }, { status: 400 })
     }
 
     const admin = createAdminClient()
-    const { data: item } = await admin
+    const { data: item, error: itemErr } = await admin
         .from('booking_items')
         .select('id, booking_id, ticket_type:ticket_types(*), booking:bookings(event:events(title, start_at, venue_name, venue_address))')
         .eq('id', itemId)
-        .single()
+        .maybeSingle()
+    if (itemErr) {
+        console.error('[transfer] send: ticket read failed:', itemErr.message)
+        return NextResponse.json({ error: transferErrorMessage(null) }, { status: 500 })
+    }
     if (!item) return NextResponse.json({ error: transferErrorMessage('not_found') }, { status: 404 })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const it = item as any

@@ -7,6 +7,7 @@ import BookingConfirmation from '@/emails/booking-confirmation'
 import { Resend } from 'resend'
 import { buildTicketDescriptors } from '@/lib/tickets/descriptors'
 import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
+import { isHeldByBuyer } from '@/lib/tickets/transfer'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -44,18 +45,21 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
         total_pence: number | null
         is_complimentary: boolean | null
         event: { title: string; category: string | null; start_at: string; end_at: string | null; venue_name: string | null; venue_address: string | null; organiser_id: string } | null
-        items: { id: string; quantity: number; qr_code: string | null; unit_price_pence: number | null; attendee_name: string | null; attendee_email: string | null; ticket_type: { name: string; price_pence: number; is_group?: boolean; group_size?: number } | null }[]
+        items: { id: string; quantity: number; qr_code: string | null; unit_price_pence: number | null; attendee_name: string | null; attendee_email: string | null; holder_user_id?: string | null; transfer_status?: string | null; ticket_type: { name: string; price_pence: number; is_group?: boolean; group_size?: number } | null }[]
     }
 
     const booking = bookingRaw as unknown as Booking
+    // Only the tickets the buyer still holds go back to the buyer: a ticket sent to a friend now has
+    // the friend's QR, and one waiting to be claimed has no usable QR (ticket transfer, migration 098).
+    const heldItems = booking.items.filter(i => isHeldByBuyer(i, booking.user_id))
 
     if (!booking.event) {
         return NextResponse.json({ error: 'Event data missing on booking' }, { status: 500 })
     }
 
     // Recipient: prefer the auth user email, fall back to the first item's attendee_email
-    let buyerEmail = booking.items[0]?.attendee_email || ''
-    let buyerName = booking.items[0]?.attendee_name || 'Valued Customer'
+    let buyerEmail = heldItems[0]?.attendee_email || ''
+    let buyerName = heldItems[0]?.attendee_name || 'Valued Customer'
 
     if (booking.user_id) {
         const { data: { user: authUser } } = await adminClient.auth.admin.getUserById(booking.user_id)
@@ -129,7 +133,7 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
         .eq('id', booking.event.organiser_id)
         .single()
 
-    const descriptors = buildTicketDescriptors(booking.items, booking.booking_ref)
+    const descriptors = buildTicketDescriptors(heldItems, booking.booking_ref)
     const isCancelled = booking.status === 'refunded' || booking.status === 'cancelled'
 
     const attachments = await Promise.all(descriptors.map(async (descriptor, i) => {

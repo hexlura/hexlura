@@ -51,7 +51,7 @@ export async function buildTicketRows(args: {
     const admin = createAdminClient()
     const itemIds = args.items.map(i => i.id)
 
-    const [{ data: transfers }, { data: checkins }] = await Promise.all([
+    const [{ data: transfers, error: tErr }, { data: checkins, error: cErr }] = await Promise.all([
         admin.from('ticket_transfers')
             .select('id, booking_item_id, status, from_user_id, from_name, to_name, created_at, claimed_at, to_user_id')
             .eq('booking_id', args.bookingId)
@@ -59,8 +59,13 @@ export async function buildTicketRows(args: {
             .order('created_at', { ascending: false }),
         itemIds.length
             ? admin.from('checkins').select('booking_item_id').in('booking_item_id', itemIds)
-            : Promise.resolve({ data: [] as { booking_item_id: string }[] }),
+            : Promise.resolve({ data: [] as { booking_item_id: string }[], error: null }),
     ])
+    // 42P01 = table missing (migration 098 not applied yet): there can be no transfers then.
+    if (tErr && tErr.code !== '42P01') console.error('[transfer] ticket rows: transfers read failed:', tErr.message)
+    if (cErr) console.error('[transfer] ticket rows: check-ins read failed:', cErr.message)
+    // If we can't read either, don't offer Send: we can't tell whether it would be refused.
+    const readFailed = (!!tErr && tErr.code !== '42P01') || !!cErr
     const tlist = (transfers || []) as {
         id: string; booking_item_id: string; status: string; from_user_id: string; from_name: string | null
         to_name: string; created_at: string; claimed_at: string | null; to_user_id: string | null
@@ -82,6 +87,11 @@ export async function buildTicketRows(args: {
                 sentToName: pendingT.to_name, sentAt: formatTransferTime(pendingT.created_at),
                 pendingTransferId: pendingT.id, canSend: false,
             })
+            continue
+        }
+        if (pending && !pendingT && readFailed && holder === args.viewerId) {
+            // Couldn't load who it was sent to: still show it, without the Cancel button.
+            rows.push({ itemId: item.id, ticketName, state: 'pending', pdfHref: null, sentToName: 'a friend', sentAt: '', canSend: false })
             continue
         }
         if (holder !== args.viewerId) {
@@ -111,7 +121,7 @@ export async function buildTicketRows(args: {
         rows.push({
             itemId: item.id, ticketName, state: 'mine', pdfHref,
             receivedFrom: receivedT?.from_name ?? undefined,
-            canSend: block === null,
+            canSend: block === null && !readFailed,
             sendBlockedText: args.viewerIsAnonymous
                 ? 'Create a Hexlura account to send this ticket to a friend.'
                 : block && !['not_holder', 'transfers_off', 'event_closed', 'not_confirmed'].includes(block)

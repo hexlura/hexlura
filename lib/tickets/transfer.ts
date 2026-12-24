@@ -8,6 +8,7 @@
 // Kept free of server-only imports so scripts/test-ticket-transfer.mts can run it with plain node.
 
 export interface TransferItemFields {
+    quantity?: number | null
     holder_user_id?: string | null
     transfer_status?: string | null
     transfer_count?: number | null
@@ -102,7 +103,8 @@ export function sendBlockReason(args: {
     if (now >= transferCutoffAt(args.event)) return 'cutoff_passed'
     if (isTransferPending(args.item)) return 'already_pending'
     if ((args.item.transfer_count ?? 0) >= (args.event.transfer_max ?? DEFAULT_TRANSFER_MAX)) return 'limit_reached'
-    if (args.ticketType?.is_group) return 'group_ticket'
+    // Group tickets, and old rows that hold several tickets under one QR, stay together.
+    if (args.ticketType?.is_group || (args.item.quantity ?? 1) > 1) return 'group_ticket'
     if (isLinkedChildTicket(args.ticketType)) return 'child_ticket'
     if (args.checkedIn) return 'checked_in'
     if (args.refundOpen) return 'refund_open'
