@@ -55,8 +55,8 @@ export function SendTicketButton({ itemId, ticketName, eventTitle, cutoffText }:
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Send this ticket">
-            <div className="w-full sm:max-w-md bg-card rounded-t-2xl sm:rounded-2xl p-5 shadow-hover max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Send this ticket">
+            <div className="w-full sm:max-w-md bg-card rounded-t-2xl sm:rounded-2xl p-5 shadow-hover max-h-[90vh] overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5">
                 {sent ? (
                     <>
                         <p className="font-heading text-2xl tracking-wide">TICKET SENT</p>
