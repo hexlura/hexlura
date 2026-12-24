@@ -71,7 +71,7 @@ export function buildEventJsonLd(args: {
             : t.sale_starts_at && new Date(t.sale_starts_at) > now ? 'https://schema.org/PreOrder' : 'https://schema.org/InStock'
         const offer: Record<string, unknown> = {
             '@type': 'Offer',
-            name: t.name,
+            name: (t.name || '').trim(),
             url,
             price: (Math.max(0, allInPence(t)) / 100).toFixed(2),
             priceCurrency: 'GBP',
@@ -89,7 +89,7 @@ export function buildEventJsonLd(args: {
     const data: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'Event',
-        name: event.title,
+        name: event.title.trim(),
         startDate: new Date(event.start_at).toISOString(),
         eventStatus: event.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
@@ -108,7 +108,7 @@ export function buildEventJsonLd(args: {
     if (organiser?.org_name) {
         data.organizer = {
             '@type': 'Organization',
-            name: organiser.org_name,
+            name: organiser.org_name.trim(),
             ...(organiser.slug ? { url: `${SITE_URL}/organisers/${encodeURIComponent(organiser.slug)}` } : {}),
         }
     }
