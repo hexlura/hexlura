@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendEventReminderEmails } from '@/lib/email'
 import { recordCronRun } from '@/lib/cron-runs'
+import { revealVenue } from '@/lib/venue-private'
 
 // Runs once daily at 09:00 UTC via Vercel Cron (Hobby plan limit: once per day).
 // Looks 23–47h ahead so it catches every event starting tomorrow regardless of time.
@@ -47,7 +48,9 @@ export async function GET(req: NextRequest) {
 
     let totalSent = 0
 
-    for (const event of events) {
+    for (const eventRow of events) {
+        // HX-19: reminders go to ticket holders, so they carry the full address
+        const event = await revealVenue(eventRow.id, eventRow)
         // Always mark sent first to prevent duplicate sends on retry
         await supabase
             .from('events')

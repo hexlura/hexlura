@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { TestAlertButton } from './test-alert-button'
 
 export type ServiceCheck = {
     name: string
@@ -189,9 +190,12 @@ export function SystemStatusClient({ services, cronRuns, lastBookingAt, checkins
             <div className="bg-card border border-border rounded-2xl shadow-soft overflow-hidden mb-8">
                 <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
                     <h2 className="font-heading text-xl text-text tracking-wide">RECENT ERRORS</h2>
-                    <span className="text-xs text-muted">
-                        {errorsLast24h === null ? 'Error log not set up yet' : `${errorsLast24h} in the last 24h`}
-                    </span>
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs text-muted">
+                            {errorsLast24h === null ? 'Error log not set up yet' : `${errorsLast24h} in the last 24h`}
+                        </span>
+                        <TestAlertButton />
+                    </div>
                 </div>
                 {recentErrors.length === 0 ? (
                     <p className="px-6 py-4 text-sm text-muted">No errors recorded.</p>

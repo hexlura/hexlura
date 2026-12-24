@@ -15,6 +15,7 @@ import { SendTicketButton, CancelTransferButton } from './transfer-controls'
 import TicketQR from './ticket-qr'
 import { googleCalendarUrl, type CalendarEventInput } from '@/lib/calendar'
 import type { Metadata } from 'next'
+import { revealVenue } from '@/lib/venue-private'
 
 // DEV-55: tab title for this page (was the site-wide default)
 export function generateMetadata({ params }: { params: { ref: string } }): Metadata {
@@ -76,6 +77,8 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         }
         const heldItems = mine(heldRaw)
         if (!heldRaw || !heldItems.length) notFound()
+        // HX-19: a ticket holder sees the full address even when it's hidden from the public
+        heldRaw.event = await revealVenue(heldRaw.event_id, heldRaw.event)
         const heldView = await buildTicketRows({
             bookingId: heldRaw.id,
             bookingRef: heldRaw.booking_ref,
@@ -90,6 +93,8 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
         return <HeldTicketsView booking={heldRaw} view={heldView} />
     }
 
+    // HX-19: the buyer sees the full address even when it's hidden from the public
+    bookingRaw.event = await revealVenue(bookingRaw.event_id, bookingRaw.event)
     const booking = bookingRaw as Booking
 
     // Check if refund request exists (all statuses)

@@ -3,6 +3,7 @@ import { isLinkedTicket, requiredTicketIds, perLinkedTicket } from '@/lib/linked
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { revealVenue } from '@/lib/venue-private'
 
 function toSlug(title: string) {
     return title.toLowerCase()
@@ -27,12 +28,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         .from('organiser_profiles').select('id').eq('user_id', user.id).single()
     if (!organiser) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    const { data: source } = await supabase
+    const { data: sourceRow } = await supabase
         .from('events')
         .select('*')
         .eq('id', params.id)
         .eq('organiser_id', organiser.id)
         .single()
+    // HX-19: a hidden address is stored privately; copy the real one (the insert hides it again)
+    const source = await revealVenue(sourceRow?.id, sourceRow)
 
     if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -66,6 +69,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         transfer_cutoff_minutes: source.transfer_cutoff_minutes,
         transfer_max: source.transfer_max,
         total_capacity: source.total_capacity,
+        // Migration 100 (HX-19, HX-20): undefined before it is applied, so left out then.
+        hide_address: source.hide_address,
+        venue_area: source.venue_area,
+        faqs: source.faqs,
+        lineup: source.lineup,
     }
 
     let { data: newEvent, error } = await supabase

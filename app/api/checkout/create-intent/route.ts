@@ -19,6 +19,7 @@ import { checkLinkedTickets, isLinkedTicket, type LinkableTicket } from '@/lib/l
 import { parseHeardFrom } from '@/lib/heard-from'
 import { TRACKING_COOKIE, trackingCodeForEvent } from '@/lib/tracking-links'
 import { saveBookingExtras } from '@/lib/booking-extras'
+import { revealVenue } from '@/lib/venue-private'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -477,11 +478,13 @@ export async function POST(request: NextRequest) {
         }
 
         // Send confirmation email
-        const { data: eventInfo } = await adminClient
+        const { data: eventInfoRow } = await adminClient
             .from('events')
             .select('title, category, start_at, venue_name, venue_address, organiser_id')
             .eq('id', event_id)
             .single()
+        // HX-19: the buyer's email always carries the full address
+        const eventInfo = await revealVenue(event_id, eventInfoRow)
 
         if (eventInfo && attendee_details.email) {
             const eventDate = new Intl.DateTimeFormat('en-GB', {

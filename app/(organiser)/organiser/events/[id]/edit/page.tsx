@@ -6,6 +6,7 @@ import { EventForm } from '@/components/organiser/EventForm'
 import type { Event, TicketType } from '@/types'
 import { resolveOrganiserId } from '@/lib/organiser-access'
 import type { Metadata } from 'next'
+import { revealVenue } from '@/lib/venue-private'
 
 // DEV-55: tab title for this page (was the site-wide default)
 export const metadata: Metadata = { title: { absolute: 'Edit event | Hexlura Organiser' } }
@@ -24,12 +25,14 @@ export default async function EditEventPage({ params }: EditEventPageProps) {
 
     const serviceClient = createServiceClient()
 
-    const { data: event } = await serviceClient
+    const { data: eventRow } = await serviceClient
         .from('events')
         .select('*')
         .eq('id', params.id)
         .eq('organiser_id', organiserId)
         .single()
+    // HX-19: the organiser edits the real address even while it's hidden from the public
+    const event = await revealVenue(eventRow?.id, eventRow)
 
     if (!event) notFound()
 

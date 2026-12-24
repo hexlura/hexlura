@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { generateTicketsPdf, type TicketPdfData } from '@/lib/tickets/generateTicketPdf'
 import { isHeldByBuyer, sortItemsStable } from '@/lib/tickets/transfer'
 import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
+import { revealVenue } from '@/lib/venue-private'
 
 export async function GET(
     request: Request,
@@ -126,6 +127,8 @@ export async function GET(
     if (!booking) {
         return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
     }
+    // HX-19: the ticket always carries the full address, hidden from the public or not
+    booking.event = await revealVenue(booking.event_id, booking.event)
 
     // A sent ticket whose claim time has passed comes back to the sender before we decide what to show.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

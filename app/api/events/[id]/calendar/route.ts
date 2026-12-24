@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { buildIcs } from '@/lib/calendar'
 import { isAddressHidden, publicArea } from '@/lib/venue-privacy'
+import { revealVenue } from '@/lib/venue-private'
 
 // HX-01: "Add to calendar" (.ics) for an event. Reads with the visitor's own session, so RLS
 // decides what they can see: published/ended events for anyone, nothing for drafts.
@@ -29,7 +30,10 @@ export async function GET(_request: Request, { params }: { params: { id: string 
                 .eq('event_id', ev.id).eq('user_id', user.id).eq('status', 'confirmed')
             booked = (count ?? 0) > 0
         }
-        if (!booked) {
+        if (booked) {
+            // The full address is stored privately while hidden (migration 101)
+            Object.assign(ev, await revealVenue(ev.id as string, ev))
+        } else {
             ev.venue_address = publicArea(ev) || null
             ev.venue_postcode = null
         }

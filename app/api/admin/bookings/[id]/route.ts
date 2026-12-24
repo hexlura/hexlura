@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { revealVenue } from '@/lib/venue-private'
 
 export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -29,6 +30,9 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
     if (error || !booking) {
         return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
     }
+    // HX-19: admins see the full address even when it's hidden from the public
+    const bookingEvent = booking.event as unknown as { id?: string; venue_address?: string | null } | null
+    if (bookingEvent?.id) (booking as { event: unknown }).event = await revealVenue(bookingEvent.id, bookingEvent)
 
     const { data: items } = await adminClient
         .from('booking_items')

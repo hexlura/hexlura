@@ -8,6 +8,7 @@ import { render } from '@react-email/components'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { TransferOfferEmail, TransferReceivedEmail, TransferUpdateEmail, TransferVoidedEmail } from '@/emails/ticket-transfer'
 import { formatVenueLine } from '@/lib/format-address'
+import { revealVenue } from '@/lib/venue-private'
 
 function appUrl() {
     return process.env.NEXT_PUBLIC_APP_URL || 'https://hexlura.com'
@@ -95,13 +96,14 @@ export async function sendTransferClaimedEmails(transferId: string): Promise<voi
 
         const { data: item, error: itemErr } = await admin
             .from('booking_items')
-            .select('id, qr_code, attendee_name, attendee_email, ticket_type:ticket_types(name), booking:bookings(booking_ref, event:events(title, category, start_at, end_at, venue_name, venue_address, organiser_id))')
+            .select('id, qr_code, attendee_name, attendee_email, ticket_type:ticket_types(name), booking:bookings(booking_ref, event_id, event:events(title, category, start_at, end_at, venue_name, venue_address, organiser_id))')
             .eq('id', t.booking_item_id)
             .single()
         if (itemErr || !item) { console.error('[transfer] claimed emails: ticket read failed:', itemErr?.message); return }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const it = item as any
-        const event = it.booking?.event as EventRow & { category?: string; end_at?: string | null; organiser_id?: string } | null
+        // HX-19: the friend now holds a ticket, so their email and PDF carry the full address
+        const event = await revealVenue(it.booking?.event_id, it.booking?.event as EventRow & { category?: string; end_at?: string | null; organiser_id?: string } | null)
         if (!event) return
         const ticketName = it.ticket_type?.name ?? 'Ticket'
         const bits = eventBits(event, ticketName)

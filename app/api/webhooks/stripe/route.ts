@@ -17,6 +17,7 @@ import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { Resend } from 'resend'
 import { isOrganiserNewBookingEmailOn } from '@/lib/email-switches'
 import { randomUUID } from 'crypto'
+import { revealVenue } from '@/lib/venue-private'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -629,11 +630,13 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
     }
 
     // Send confirmation email
-    const { data: eventData } = await supabase
+    const { data: eventRow } = await supabase
         .from('events')
         .select('title, category, start_at, end_at, venue_name, venue_address, organiser_id')
         .eq('id', eventId)
         .single()
+    // HX-19: the buyer's email always carries the full address, hidden from the public or not
+    const eventData = await revealVenue(eventId, eventRow)
 
     if (eventData && attendeeEmail) {
         const eventDate = new Intl.DateTimeFormat('en-GB', {

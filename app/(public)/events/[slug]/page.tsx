@@ -15,6 +15,7 @@ import EventFaqs from '@/components/events/EventFaqs'
 import EventLineup from '@/components/events/EventLineup'
 import { cleanFaqs, cleanLineup } from '@/lib/event-extras'
 import { isAddressHidden, publicArea } from '@/lib/venue-privacy'
+import { revealVenue } from '@/lib/venue-private'
 import { MetaPixelViewContent } from '@/components/analytics/MetaPixelEvents';
 import OrganiserBadge from '@/components/organisers/OrganiserBadge';
 
@@ -205,6 +206,9 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
     // booking for the event or runs it. Everyone else sees the area (or city) only.
     const isOwnEvent = !!(user && organiser?.user_id === user.id);
     const hideAddress = isAddressHidden(event) && !isOwnEvent && (viewerBookingCount ?? 0) === 0;
+    // Allowed to see it (organiser, or a buyer with a booking): the full address is stored
+    // privately while hidden (migration 101), so put it back for this viewer only.
+    if (isAddressHidden(event) && !hideAddress) Object.assign(event, await revealVenue(event.id, event));
     const areaText = publicArea(event);
     const venueAddressText = hideAddress
         ? (areaText ? `${areaText} · full address on your ticket` : 'Full address on your ticket after booking')

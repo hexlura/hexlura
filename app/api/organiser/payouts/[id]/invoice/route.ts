@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { resolveOrganiserId } from '@/lib/organiser-access'
+import { revealVenue } from '@/lib/venue-private'
 
 function pence(amount: number) {
     return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount / 100)
@@ -23,7 +24,7 @@ export async function GET(
 
     const { data: payout, error } = await serviceClient
         .from('payouts')
-        .select('id, net_pence, status, requested_at, paid_at, reference, created_at, organiser_id, event:events(title, start_at, venue_name, venue_address)')
+        .select('id, net_pence, status, requested_at, paid_at, reference, created_at, organiser_id, event_id, event:events(title, start_at, venue_name, venue_address)')
         .eq('id', params.id)
         .single()
 
@@ -36,7 +37,8 @@ export async function GET(
         .eq('id', organiserId)
         .single()
 
-    const event = payout.event as { title?: string; start_at?: string; venue_name?: string; venue_address?: string } | null
+    // HX-19: the organiser's own invoice shows the real address
+    const event = await revealVenue((payout as { event_id?: string | null }).event_id, payout.event as { title?: string; start_at?: string; venue_name?: string; venue_address?: string | null } | null)
 
     const invoiceDate = new Date(payout.paid_at || payout.requested_at || payout.created_at)
         .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })

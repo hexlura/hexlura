@@ -8,6 +8,7 @@ import { Resend } from 'resend'
 import { buildTicketDescriptors } from '@/lib/tickets/descriptors'
 import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
 import { isHeldByBuyer } from '@/lib/tickets/transfer'
+import { revealVenue } from '@/lib/venue-private'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -49,6 +50,10 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
     }
 
     const booking = bookingRaw as unknown as Booking
+
+    // HX-19: the resent email carries the full address, hidden from the public or not
+
+    booking.event = await revealVenue((bookingRaw as { event_id?: string }).event_id, booking.event)
     // Only the tickets the buyer still holds go back to the buyer: a ticket sent to a friend now has
     // the friend's QR, and one waiting to be claimed has no usable QR (ticket transfer, migration 098).
     const heldItems = booking.items.filter(i => isHeldByBuyer(i, booking.user_id))
