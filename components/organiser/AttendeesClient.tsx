@@ -79,7 +79,7 @@ export function AttendeesClient({ eventId, eventTitle, attendees, ticketTypes }:
     })
 
     function exportCSV() {
-        const headers = ['Name', 'Email', 'Ticket Type', 'Booking Ref', 'Booked Date', 'Checked In', 'Checked In Time']
+        const headers = ['Name', 'Email', 'Ticket Type', 'Booking Ref', 'Booked Date', 'Checked In', 'Checked In Time', 'Transferred']
         const rows = filtered.map(a => [
             a.totalInGroup > 1 ? `${a.name} (${a.ticketIndex}/${a.totalInGroup})` : a.name,
             a.email,
@@ -88,6 +88,7 @@ export function AttendeesClient({ eventId, eventTitle, attendees, ticketTypes }:
             new Date(a.bookedAt).toLocaleDateString('en-GB'),
             a.checkedIn ? 'Yes' : 'No',
             a.checkedInAt ? new Date(a.checkedInAt).toLocaleString('en-GB') : '',
+            a.transferPending ? 'Being transferred' : a.transferred ? 'Yes' : '',
         ])
         const csv = [headers, ...rows].map(r => r.map(c => `"${c}"`).join(',')).join('\n')
         const blob = new Blob([csv], { type: 'text/csv' })
