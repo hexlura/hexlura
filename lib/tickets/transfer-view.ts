@@ -3,7 +3,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-    currentHolderId, formatTransferTime, sortItemsStable, isTransferPending, sendBlockReason, transferCutoffAt,
+    currentHolderId, childNeedsAdult, formatTransferTime, sortItemsStable, isTransferPending, sendBlockReason, transferCutoffAt,
     transferErrorMessage, type TransferEventFields, type TransferItemFields, type TransferTicketTypeFields,
 } from '@/lib/tickets/transfer'
 
@@ -115,6 +115,8 @@ export async function buildTicketRows(args: {
                 refundOpen: args.refundOpen,
             })
             : 'not_holder'
+        const blockFinal = block === null && args.viewerId === args.buyerId && childNeedsAdult(item.id, args.items, args.buyerId)
+            ? 'child_needs_adult' : block
         // Legacy rows holding several tickets use the old numbered PDF link.
         const pdfHref = (item.quantity ?? 1) > 1
             ? `/api/tickets/${args.bookingRef}/pdf`
@@ -122,11 +124,11 @@ export async function buildTicketRows(args: {
         rows.push({
             itemId: item.id, ticketName, state: 'mine', pdfHref,
             receivedFrom: receivedT?.from_name ?? undefined,
-            canSend: block === null && !readFailed,
+            canSend: blockFinal === null && !readFailed,
             sendBlockedText: args.viewerIsAnonymous
                 ? 'Create a Hexlura account to send this ticket to a friend.'
-                : block && !['not_holder', 'transfers_off', 'event_closed', 'not_confirmed'].includes(block)
-                    ? transferErrorMessage(block)
+                : blockFinal && !['not_holder', 'transfers_off', 'event_closed', 'not_confirmed'].includes(blockFinal)
+                    ? transferErrorMessage(blockFinal)
                     : undefined,
         })
     }

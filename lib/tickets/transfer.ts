@@ -25,6 +25,7 @@ export interface TransferEventFields {
 export interface TransferTicketTypeFields {
     is_group?: boolean | null
     requires_ticket_type_ids?: string[] | null
+    per_linked_ticket?: number | null
 }
 
 export const DEFAULT_TRANSFER_CUTOFF_MINUTES = 120
@@ -77,7 +78,7 @@ export function isLinkedChildTicket(tt: TransferTicketTypeFields | null | undefi
 
 export type SendBlock =
     | 'transfers_off' | 'event_closed' | 'not_confirmed' | 'cutoff_passed' | 'already_pending'
-    | 'limit_reached' | 'group_ticket' | 'child_ticket' | 'checked_in' | 'refund_open' | 'not_holder'
+    | 'limit_reached' | 'group_ticket' | 'child_ticket' | 'child_needs_adult' | 'checked_in' | 'refund_open' | 'not_holder'
 
 /**
  * Why the current holder can't send this ticket, or null if they can.
@@ -122,6 +123,7 @@ export const TRANSFER_ERROR_MESSAGES: Record<string, string> = {
     limit_reached: 'This ticket has been passed on the most times this event allows.',
     group_ticket: 'Group tickets can\u2019t be sent on.',
     child_ticket: 'Child Entry tickets can\u2019t be sent on their own.',
+    child_needs_adult: 'This ticket is the adult ticket for a Child Entry on this order, so it has to stay with you.',
     checked_in: 'This ticket has already been used at the door.',
     refund_open: 'A refund has been requested for this order, so its tickets can\u2019t be sent.',
     no_qr: 'This ticket can\u2019t be sent. Please contact support.',
@@ -175,4 +177,39 @@ export function sortItemsStable<T extends { id: string; ticket_type_id?: string 
         if (ta !== tb) return ta < tb ? -1 : 1
         return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
+}
+
+/**
+ * Child Entry (linked tickets) and transfers: a Child Entry stays with the buyer and can't be sent.
+ * So the buyer must also keep enough of the adult tickets that unlock it: sending one away is refused
+ * when the buyer's remaining adult tickets would no longer cover the Child Entry tickets on the order.
+ * `items` is every ticket on the booking, with its ticket type. Tickets a friend now holds, or that
+ * are waiting to be claimed, don't count as the buyer's.
+ */
+export function childNeedsAdult<T extends TransferItemFields & {
+    id: string; ticket_type_id?: string | null; ticket_type?: TransferTicketTypeFields | null
+}>(sendingItemId: string, items: T[], buyerId: string | null | undefined): boolean {
+    const children = items.filter(i => isLinkedChildTicket(i.ticket_type))
+    if (!children.length) return false
+    const sending = items.find(i => i.id === sendingItemId)
+    if (!sending || isLinkedChildTicket(sending.ticket_type)) return false
+    const kept = items.filter(i => i.id !== sendingItemId && !isLinkedChildTicket(i.ticket_type) && isHeldByBuyer(i, buyerId))
+    // Group children by their ticket type, and check each type against what the kept tickets unlock.
+    const byType = new Map<string, { tt: TransferTicketTypeFields; count: number }>()
+    for (const c of children) {
+        const key = c.ticket_type_id ?? JSON.stringify(c.ticket_type?.requires_ticket_type_ids ?? [])
+        const cur = byType.get(key) ?? { tt: c.ticket_type!, count: 0 }
+        cur.count += Math.max(1, c.quantity ?? 1)
+        byType.set(key, cur)
+    }
+    for (const { tt, count } of Array.from(byType.values())) {
+        const unlockIds = new Set(tt.requires_ticket_type_ids ?? [])
+        // Only matters if the ticket being sent is one that unlocks this Child Entry.
+        if (!sending.ticket_type_id || !unlockIds.has(sending.ticket_type_id)) continue
+        const per = typeof tt.per_linked_ticket === 'number' && tt.per_linked_ticket >= 1 ? Math.min(tt.per_linked_ticket, 10) : 1
+        const adults = kept.filter(k => k.ticket_type_id && unlockIds.has(k.ticket_type_id))
+            .reduce((n, k) => n + Math.max(1, k.quantity ?? 1), 0)
+        if (count > adults * per) return true
+    }
+    return false
 }

@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { transferSendLimiter } from '@/lib/rate-limit'
 import { logAuditAction } from '@/lib/audit'
-import { isLinkedChildTicket, normaliseEmail, normaliseName, transferErrorMessage } from '@/lib/tickets/transfer'
+import { childNeedsAdult, isLinkedChildTicket, normaliseEmail, normaliseName, transferErrorMessage } from '@/lib/tickets/transfer'
 import { claimUrl, createClaimToken, returnExpiredTransfers, sendTransferOfferEmail } from '@/lib/tickets/transfer-server'
 
 // POST { item_id, to_name, to_email } — the current holder sends one ticket to a friend.
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient()
     const { data: item, error: itemErr } = await admin
         .from('booking_items')
-        .select('id, booking_id, ticket_type:ticket_types(*), booking:bookings(event:events(title, start_at, venue_name, venue_address))')
+        .select('id, booking_id, ticket_type:ticket_types(*), booking:bookings(user_id, event:events(title, start_at, venue_name, venue_address))')
         .eq('id', itemId)
         .maybeSingle()
     if (itemErr) {
@@ -50,6 +50,21 @@ export async function POST(request: Request) {
 
     // A ticket whose earlier send ran out of time comes back first, so it can be sent again.
     await returnExpiredTransfers(it.booking_id)
+
+    // Child Entry stays with the buyer, so the buyer keeps the adult tickets it depends on.
+    if (it.booking?.user_id && it.booking.user_id === user.id) {
+        const { data: siblings, error: sibErr } = await admin
+            .from('booking_items')
+            .select('*, ticket_type:ticket_types(*)')
+            .eq('booking_id', it.booking_id)
+        if (sibErr) {
+            console.error('[transfer] send: booking tickets read failed:', sibErr.message)
+            return NextResponse.json({ error: transferErrorMessage(null) }, { status: 500 })
+        }
+        if (childNeedsAdult(itemId, (siblings || []) as any[], it.booking.user_id)) { // eslint-disable-line @typescript-eslint/no-explicit-any
+            return NextResponse.json({ error: transferErrorMessage('child_needs_adult') }, { status: 400 })
+        }
+    }
 
     const { data: profile } = await admin.from('profiles').select('full_name').eq('id', user.id).single()
     const fromName = (profile as { full_name?: string } | null)?.full_name?.trim() || user.email?.split('@')[0] || 'A friend'

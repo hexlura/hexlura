@@ -1,6 +1,7 @@
 // Run: node --experimental-strip-types scripts/test-ticket-transfer.mts
 import { strict as assert } from 'node:assert'
 import {
+    childNeedsAdult,
     currentHolderId, isHeldByBuyer, isTransferredAway, isTransferPending, sendBlockReason, transferCutoffAt,
     normaliseEmail, normaliseName, transferErrorMessage, isLinkedChildTicket, TRANSFER_ERROR_MESSAGES,
 } from '../lib/tickets/transfer.ts'
@@ -99,6 +100,27 @@ t('names are tidied and markup refused', () => {
 t('unknown error codes get a safe message', () => {
     assert.match(transferErrorMessage('zzz'), /Something went wrong/)
     assert.match(transferErrorMessage(null), /Something went wrong/)
+})
+
+t('Child Entry: buyer keeps enough adult tickets', () => {
+    const child = { requires_ticket_type_ids: ['gold'], per_linked_ticket: 1 }
+    const items = [
+        { id: 'g1', ticket_type_id: 'gold', quantity: 1, ticket_type: {} },
+        { id: 'g2', ticket_type_id: 'gold', quantity: 1, ticket_type: {} },
+        { id: 'j1', ticket_type_id: 'junior', quantity: 1, ticket_type: {} },
+        { id: 'c1', ticket_type_id: 'child', quantity: 1, ticket_type: child },
+    ]
+    assert.equal(childNeedsAdult('g1', items, 'buyer'), false, '2 gold, 1 child: one gold can go')
+    assert.equal(childNeedsAdult('j1', items, 'buyer'), false, 'junior does not unlock the child')
+    const oneGoldLeft = items.map(i => i.id === 'g2' ? { ...i, holder_user_id: 'friend' } : i)
+    assert.equal(childNeedsAdult('g1', oneGoldLeft, 'buyer'), true, 'last gold must stay')
+    const pending = items.map(i => i.id === 'g2' ? { ...i, transfer_status: 'pending' } : i)
+    assert.equal(childNeedsAdult('g1', pending, 'buyer'), true, 'a gold waiting to be claimed is not kept')
+    const twoKids = [...items, { id: 'c2', ticket_type_id: 'child', quantity: 1, ticket_type: child }]
+    assert.equal(childNeedsAdult('g1', twoKids, 'buyer'), true, '2 children need both golds')
+    const per2 = twoKids.map(i => i.ticket_type_id === 'child' ? { ...i, ticket_type: { ...child, per_linked_ticket: 2 } } : i)
+    assert.equal(childNeedsAdult('g1', per2, 'buyer'), false, '2 per gold: one gold covers 2')
+    assert.equal(childNeedsAdult('g1', items.filter(i => i.id !== 'c1'), 'buyer'), false, 'no child, no rule')
 })
 
 console.log(`\n${n} checks passed`)
