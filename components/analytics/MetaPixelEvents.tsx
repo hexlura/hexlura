@@ -1,13 +1,10 @@
 'use client'
 
 import { useEffect } from 'react'
+import { fbqIfConsented } from './consent'
 
-declare global {
-    interface Window {
-        fbq?: (...args: unknown[]) => void
-        _fbq?: unknown
-    }
-}
+// Every call goes through fbqIfConsented: nothing reaches Meta unless the visitor accepted
+// cookies (HX-54). Calls made before the Pixel finishes loading are queued, not lost.
 
 export function MetaPixelViewContent({
     organiserPixelId,
@@ -21,9 +18,8 @@ export function MetaPixelViewContent({
     valuePence: number
 }) {
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.fbq) return
-        if (organiserPixelId) window.fbq('init', organiserPixelId)
-        window.fbq('track', 'ViewContent', {
+        if (organiserPixelId) fbqIfConsented('init', organiserPixelId)
+        fbqIfConsented('track', 'ViewContent', {
             content_ids: [eventId],
             content_name: eventName,
             content_type: 'product',
@@ -46,8 +42,7 @@ export function MetaPixelInitiateCheckout({
     eventId?: string
 }) {
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.fbq) return
-        window.fbq('track', 'InitiateCheckout', {
+        fbqIfConsented('track', 'InitiateCheckout', {
             value: valuePence / 100,
             currency: 'GBP',
             num_items: numItems,
@@ -69,12 +64,11 @@ export function MetaPixelPurchase({
     eventId: string
 }) {
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.fbq) return
         // £0 bookings are not purchases — a zero-value Purchase skews ad optimisation
         if (valuePence <= 0) return
         // eventID = booking ref, identical to the server-side CAPI event_id, so Meta
         // collapses the browser + server pair into one Purchase.
-        window.fbq('track', 'Purchase', {
+        fbqIfConsented('track', 'Purchase', {
             value: valuePence / 100,
             currency: 'GBP',
             content_ids: [eventId],
@@ -91,6 +85,5 @@ export function trackMetaEvent(
     name: 'AddToCart' | 'Lead' | 'CompleteRegistration',
     params: Record<string, unknown> = {}
 ) {
-    if (typeof window === 'undefined' || !window.fbq) return
-    window.fbq('track', name, params)
+    fbqIfConsented('track', name, params)
 }

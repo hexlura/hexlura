@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useAnalyticsConsent } from './consent'
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 90 // Meta's 90-day attribution window
 
@@ -11,10 +12,15 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 90 // Meta's 90-day attribution window
  * keeps the click ID when the Pixel is blocked or slow, so the checkout API can still pass it
  * to the Conversions API and tie the sale back to the ad click.
  *
+ * HX-54: _fbc is an advertising cookie, so it is written only after the visitor accepts cookies.
+ * If they accept later on the same page, the click ID from the address is still saved then.
+ *
  * Renders nothing.
  */
 export function MetaClickId() {
+    const consented = useAnalyticsConsent()
     useEffect(() => {
+        if (!consented) return
         try {
             const fbclid = new URLSearchParams(window.location.search).get('fbclid')
             if (!fbclid) return
@@ -23,7 +29,7 @@ export function MetaClickId() {
             if (existing && existing.endsWith(`.${fbclid}`)) return
             document.cookie = `_fbc=fb.1.${Date.now()}.${encodeURIComponent(fbclid)}; max-age=${COOKIE_MAX_AGE}; path=/; SameSite=Lax`
         } catch { /* cookies blocked — attribution is best-effort */ }
-    }, [])
+    }, [consented])
 
     return null
 }

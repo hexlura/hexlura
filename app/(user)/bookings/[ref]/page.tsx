@@ -12,6 +12,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { buildTicketRows, type TicketRowItem, type TicketRowsResult } from '@/lib/tickets/transfer-view'
 import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 import { SendTicketButton, CancelTransferButton } from './transfer-controls'
+import TicketQR from './ticket-qr'
+import { googleCalendarUrl, type CalendarEventInput } from '@/lib/calendar'
 import type { Metadata } from 'next'
 
 // DEV-55: tab title for this page (was the site-wide default)
@@ -274,6 +276,7 @@ export default async function BookingDetailPage({ params }: { params: { ref: str
             <div className="bg-card rounded-2xl border border-border shadow-soft p-6 mb-5">
                 <h2 className="font-heading text-lg tracking-wide mb-4">YOUR TICKETS</h2>
                 <TicketList view={ticketView} bookingRef={booking.booking_ref} eventTitle={event?.title || 'this event'} totalTickets={totalTickets} />
+                <AddToCalendar event={event} live={booking.status === 'confirmed' && !eventCancelled} />
             </div>
 
             {refundableIgnoringTransfers && ticketView.anyTransfer && (
@@ -320,6 +323,8 @@ function TicketList({ view, bookingRef, eventTitle, totalTickets }: { view: Tick
         return <p className="text-sm text-muted">No tickets to show.</p>
     }
     let n = 0
+    // With a single ticket, open its QR straight away
+    const qrCount = view.rows.filter(r => r.qrValue).length
     return (
         <div className="space-y-3">
             {view.rows.map(row => {
@@ -357,6 +362,9 @@ function TicketList({ view, bookingRef, eventTitle, totalTickets }: { view: Tick
                                 <a href={row.pdfHref} target="_blank" className={downloadBtnClass}>Download PDF</a>
                             )}
                         </div>
+                        {row.qrValue && (
+                            <TicketQR value={row.qrValue} label={label} checkedIn={row.checkedIn} startOpen={qrCount === 1} />
+                        )}
                     </div>
                 )
             })}
@@ -393,7 +401,25 @@ function HeldTicketsView({ booking, view }: { booking: any; view: TicketRowsResu
             <div className="bg-card rounded-2xl border border-border shadow-soft p-6 mb-5">
                 <h2 className="font-heading text-lg tracking-wide mb-4">YOUR TICKETS</h2>
                 <TicketList view={view} bookingRef={booking.booking_ref} eventTitle={event?.title || 'this event'} totalTickets={view.rows.length} />
+                <AddToCalendar event={event} live={!voided} />
             </div>
         </section>
+    )
+}
+
+// HX-01: Add to calendar (.ics file for Apple/Outlook, link for Google). Not on a cancelled
+// booking or event, or once the event is over.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function AddToCalendar({ event, live }: { event: any; live: boolean }) {
+    if (!event?.id || !event?.start_at || !live) return null
+    const ended = new Date(event.end_at || event.start_at).getTime() < Date.now()
+    if (ended) return null
+    const linkClass = 'text-xs font-semibold text-accent hover:underline'
+    return (
+        <div className="mt-4 pt-4 border-t border-border flex items-center gap-4 flex-wrap">
+            <span className="text-xs text-muted">Add to calendar:</span>
+            <a href={`/api/events/${event.id}/calendar`} className={linkClass}>Apple / Outlook (.ics)</a>
+            <a href={googleCalendarUrl(event as CalendarEventInput)} target="_blank" rel="noopener noreferrer" className={linkClass}>Google Calendar</a>
+        </div>
     )
 }

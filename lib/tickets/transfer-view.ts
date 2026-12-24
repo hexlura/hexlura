@@ -12,6 +12,8 @@ export interface TicketRowItem extends TransferItemFields {
     ticket_type_id?: string | null
     quantity: number | null
     attendee_name?: string | null
+    /** The ticket's own QR value (what the scanner checks). Only sent to the page for tickets the viewer holds. */
+    qr_code?: string | null
     ticket_type?: (TransferTicketTypeFields & { name?: string | null }) | null
 }
 
@@ -28,6 +30,10 @@ export interface TicketRow {
     receivedFrom?: string
     canSend: boolean
     sendBlockedText?: string
+    /** HX-01: QR to show on screen. Only for a ticket the viewer holds right now, on a live booking. */
+    qrValue?: string
+    /** This ticket has already been scanned in at the door. */
+    checkedIn?: boolean
 }
 
 export interface TicketRowsResult {
@@ -121,8 +127,14 @@ export async function buildTicketRows(args: {
         const pdfHref = (item.quantity ?? 1) > 1
             ? `/api/tickets/${args.bookingRef}/pdf`
             : `/api/tickets/${args.bookingRef}/pdf?item=${item.id}`
+        // HX-01: the on-screen QR is the same value the PDF prints. Never for a ticket that is
+        // pending or sent (those rows never reach here), a cancelled/refunded order or a cancelled
+        // event, and not for old rows that hold several tickets in one (those keep the PDF).
+        const qrLive = args.bookingStatus === 'confirmed' && args.event?.status !== 'cancelled'
+        const qrValue = qrLive && (item.quantity ?? 1) <= 1 && item.qr_code ? item.qr_code : undefined
         rows.push({
             itemId: item.id, ticketName, state: 'mine', pdfHref,
+            qrValue, checkedIn: checkedIn.has(item.id),
             receivedFrom: receivedT?.from_name ?? undefined,
             canSend: blockFinal === null && !readFailed,
             sendBlockedText: args.viewerIsAnonymous

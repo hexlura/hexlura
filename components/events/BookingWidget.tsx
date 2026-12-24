@@ -8,6 +8,7 @@ import { trackMetaEvent } from '@/components/analytics/MetaPixelEvents';
 import { fetchGuestCheckoutEnabled } from '@/lib/guest-checkout-client';
 import { formatPence, calculateBookingFeePerTicket, type FeeConfig } from '@/lib/fees';
 import { isLinkedTicket, linkedAllowance, unlockingNames, type LinkableTicket } from '@/lib/linked-tickets';
+import { isNotOnSaleYet, formatOnSaleAt, isLastFew } from '@/lib/tickets/sale-labels';
 
 type GroupTicketType = TicketType & { is_group?: boolean; group_size?: number };
 
@@ -80,6 +81,8 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
     const allowanceFor = (ticket: GroupTicketType) => linkedAllowance(ticket, ordinaryQty, typesById);
 
     const effectiveQty = (ticket: GroupTicketType) => {
+        // HX-11: a ticket whose start-selling time hasn't come can't be picked yet
+        if (isNotOnSaleYet(ticket)) return 0;
         const chosen = selectedTickets[ticket.id] || 0;
         if (!isLinkedTicket(ticket)) return chosen;
         const capped = Math.min(chosen, allowanceFor(ticket));
@@ -333,6 +336,8 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                 {ticketTypes.map((ticket, idx) => {
                     const available = ticket.quantity_total - ticket.quantity_sold;
                     const isSoldOut = isTicketSoldOut(ticket);
+                    const notOnSaleYet = !isSoldOut && isNotOnSaleYet(ticket);
+                    const lastFew = !isSoldOut && !notOnSaleYet && isLastFew(ticket);
                     const quantity = selectedTickets[ticket.id] || 0;
                     const maxQty = ticket.max_per_order || 10;
                     const minQty = ticket.min_per_order && ticket.min_per_order > 1 ? ticket.min_per_order : 1;
@@ -360,9 +365,16 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                                 Group of {groupSize}
                                             </span>
                                         )}
+                                        {lastFew && (
+                                            <span className="text-[11px] font-bold bg-warm-amber/15 text-warm-amberText px-2 py-0.5 rounded-full whitespace-nowrap">
+                                                Last few
+                                            </span>
+                                        )}
                                     </p>
                                     {isSoldOut ? (
                                         <p className="text-xs font-semibold text-warm-red">Sold out</p>
+                                    ) : notOnSaleYet ? (
+                                        <p className="text-xs font-semibold text-warm-amberText">On sale {formatOnSaleAt(ticket.sale_starts_at as string)} (UK time)</p>
                                     ) : isLocked ? (
                                         <p className="text-xs text-muted flex items-center gap-1">
                                             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
@@ -400,7 +412,7 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                             <p className="text-[11px] text-muted mt-0.5">incl. {formatPence(ticketFee)} fee</p>
                                         )}
                                     </div>
-                                    {!isSoldOut && (
+                                    {!isSoldOut && !notOnSaleYet && (
                                         <select
                                             value={isLinked ? effectiveQty(ticket) : quantity}
                                             onChange={e => handleQuantityChange(ticket.id, parseInt(e.target.value))}
@@ -419,7 +431,7 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                     )}
                                 </div>
                             </div>
-                            {isGroup && !isSoldOut && (
+                            {isGroup && !isSoldOut && !notOnSaleYet && (
                                 <div className="pb-2">
                                     <p className="text-xs text-muted">1 ticket = {groupSize} people · {groupSize} QR codes will be generated</p>
                                     {quantity > 0 && (

@@ -15,9 +15,10 @@ import OrganiserBadge from '@/components/organisers/OrganiserBadge';
 
 import type { Metadata } from 'next';
 import { getDynamicPageMetadata } from '@/lib/seo';
-import { getFeeConfig, getOrganiserFeeRules, resolveFeeConfig } from '@/lib/fees';
+import { getFeeConfig, getOrganiserFeeRules, resolveFeeConfig, calculateBookingFeePerTicket } from '@/lib/fees';
 import { listingTicketTypes } from '@/lib/linked-tickets';
 import { formatVenueAddress } from '@/lib/format-address';
+import { buildEventJsonLd, jsonLdScript, shouldEmitEventJsonLd, type JsonLdTicket } from '@/lib/event-jsonld';
 
 export const revalidate = 120;
 
@@ -252,11 +253,28 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         } catch { }
     }
 
+    // HX-36: Google event data. Hidden ticket types are already left out of ticketTypes, and
+    // linked tickets (Child Entry) out of listedTypes.
+    const eventJsonLd = shouldEmitEventJsonLd(event)
+        ? buildEventJsonLd({
+            event,
+            organiser,
+            tickets: listedTypes as unknown as JsonLdTicket[],
+            // Same all-in figure as the ticket list: price + booking fee + the per-order fee
+            allInPence: t => t.price_pence > 0
+                ? t.price_pence + calculateBookingFeePerTicket(t.price_pence, bookingFeeConfig) + bookingFeeConfig.processingFeePence
+                : 0,
+        })
+        : null
+
     const headingClass = 'font-heading text-2xl tracking-wide mb-3'
     const iconClass = 'text-muted mt-0.5 shrink-0'
 
     return (
         <div className="flex flex-col lg:block">
+            {eventJsonLd && (
+                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd) }} />
+            )}
 
             {/* Organiser badge — full width, above the grid on desktop only. On mobile a second
                 copy renders inside the grid, right after the title/tickets/share block and before

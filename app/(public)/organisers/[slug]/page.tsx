@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import EventCard from '@/components/events/EventCard';
@@ -92,6 +92,17 @@ export default async function OrganiserProfilePage({ params }: { params: { slug:
     ]);
 
     if (organiserErr || !organiserData) {
+        // HX-48: the organiser may have changed their handle since this link was shared.
+        // (Before migration 099 the table doesn't exist: the read just errors and we 404 as before.)
+        const { data: historyRow } = await serviceClient
+            .from('organiser_slug_history')
+            .select('organiser:organiser_profiles(slug)')
+            .eq('old_slug', slug)
+            .maybeSingle();
+        const currentSlug = (historyRow?.organiser as { slug?: string } | null)?.slug;
+        if (currentSlug && currentSlug !== slug) {
+            permanentRedirect(`/organisers/${encodeURIComponent(currentSlug)}`);
+        }
         notFound();
     }
 

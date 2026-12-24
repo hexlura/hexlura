@@ -313,6 +313,10 @@ function SuccessContent() {
                             </div>
                         )
                     })()}
+                    {/* HX-01: the QR codes can also be shown on screen at the door */}
+                    <Link href={`/bookings/${booking.booking_ref}`} className="inline-block text-sm font-semibold text-accent hover:underline mb-3">
+                        Show my tickets on screen (QR) →
+                    </Link>
                 </>
             )}
 

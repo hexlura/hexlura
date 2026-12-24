@@ -1,16 +1,14 @@
 'use client'
 
 import Script from 'next/script'
+import { useAnalyticsConsent } from './consent'
 
-declare global {
-    interface Window {
-        fbq?: (...args: unknown[]) => void
-        _fbq?: unknown
-    }
-}
-
+// HX-54: the Meta Pixel (and its cookies) load only after the visitor presses Accept on the
+// cookie banner, the same rule Google Analytics already follows. Decline, or no answer yet,
+// means no request to Meta at all.
 export function MetaPixelInit({ pixelId }: { pixelId: string }) {
-    if (!pixelId) return null
+    const consented = useAnalyticsConsent()
+    if (!pixelId || !consented) return null
 
     return (
         <Script id="meta-pixel-init" strategy="afterInteractive">{`
@@ -21,8 +19,10 @@ export function MetaPixelInit({ pixelId }: { pixelId: string }) {
             t.src=v;s=b.getElementsByTagName(e)[0];
             s.parentNode.insertBefore(t,s)}(window,document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
-            fbq('init','${pixelId}');
+            fbq('init',${JSON.stringify(pixelId)});
             fbq('track','PageView');
+            (function(){var q=window.__hxFbqQueue||[];window.__hxFbqQueue=[];
+            for(var i=0;i<q.length;i++){try{fbq.apply(null,q[i])}catch(e){}}})();
         `}</Script>
     )
 }
