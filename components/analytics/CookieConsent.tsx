@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { writeConsentCookie } from './consent'
 
 const STORAGE_KEY = 'hexlura_cookie_consent'
 
@@ -16,12 +17,14 @@ export function CookieConsent() {
 
     function accept() {
         window.localStorage.setItem(STORAGE_KEY, 'accepted')
+        writeConsentCookie('accepted')
         window.dispatchEvent(new Event('hexlura-consent-accepted'))
         setVisible(false)
     }
 
     function decline() {
         window.localStorage.setItem(STORAGE_KEY, 'declined')
+        writeConsentCookie('declined')
         setVisible(false)
     }
 

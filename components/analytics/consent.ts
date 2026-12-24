@@ -7,6 +7,16 @@ import { useEffect, useState } from 'react'
 export const CONSENT_STORAGE_KEY = 'hexlura_cookie_consent'
 export const CONSENT_ACCEPTED_EVENT = 'hexlura-consent-accepted'
 
+/** Cookie the server reads (checkout) to know the visitor accepted. Mirrors localStorage. */
+export const CONSENT_COOKIE = 'hexlura_consent'
+
+/** Keeps the server-readable cookie in step with the banner choice. */
+export function writeConsentCookie(value: 'accepted' | 'declined') {
+    try {
+        document.cookie = `${CONSENT_COOKIE}=${value}; max-age=${60 * 60 * 24 * 365}; path=/; SameSite=Lax; Secure`
+    } catch { /* cookies blocked */ }
+}
+
 export function hasAnalyticsConsent(): boolean {
     if (typeof window === 'undefined') return false
     try {
@@ -20,7 +30,11 @@ export function hasAnalyticsConsent(): boolean {
 export function useAnalyticsConsent(): boolean {
     const [consented, setConsented] = useState(false)
     useEffect(() => {
-        if (hasAnalyticsConsent()) setConsented(true)
+        if (hasAnalyticsConsent()) {
+            setConsented(true)
+            // Visitors who accepted before the cookie existed get it now, so checkout can see it.
+            if (!document.cookie.split('; ').some(c => c === `${CONSENT_COOKIE}=accepted`)) writeConsentCookie('accepted')
+        }
         const onConsent = () => setConsented(true)
         window.addEventListener(CONSENT_ACCEPTED_EVENT, onConsent)
         return () => window.removeEventListener(CONSENT_ACCEPTED_EVENT, onConsent)

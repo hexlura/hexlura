@@ -40,6 +40,8 @@ export async function POST(request: NextRequest) {
     // behind the same NAT/office wifi shares it. The per-user check below is the one
     // that caps a single shopper's retries.
     const ip = getIP(request)
+    // HX-54: the cookie banner's Accept sets hexlura_consent=accepted (components/analytics/consent.ts)
+    const metaConsent = request.cookies.get('hexlura_consent')?.value === 'accepted'
     const { success } = await checkoutLimiter(ip)
     if (!success) {
         return NextResponse.json(
@@ -648,11 +650,14 @@ export async function POST(request: NextRequest) {
                 follow_organiser: follow_organiser ? 'true' : 'false',
                 // Meta Conversions API matching data — read back in processPaymentIntentSucceeded
                 // (the webhook has no browser, so cookies/IP/UA must be captured here).
-                meta_fbp: (request.cookies.get('_fbp')?.value || '').slice(0, 200),
-                meta_fbc: (request.cookies.get('_fbc')?.value || '').slice(0, 300),
-                meta_ip: ip === 'unknown' ? '' : ip.slice(0, 64),
-                meta_ua: (request.headers.get('user-agent') || '').slice(0, 450),
-                meta_source_url: (request.headers.get('referer') || '').slice(0, 450),
+                // HX-54: only when the buyer pressed Accept on the cookie banner. Declined or no
+                // answer: meta_consent '0', nothing captured, and no Purchase is sent to Meta.
+                meta_consent: metaConsent ? '1' : '0',
+                meta_fbp: metaConsent ? (request.cookies.get('_fbp')?.value || '').slice(0, 200) : '',
+                meta_fbc: metaConsent ? (request.cookies.get('_fbc')?.value || '').slice(0, 300) : '',
+                meta_ip: metaConsent && ip !== 'unknown' ? ip.slice(0, 64) : '',
+                meta_ua: metaConsent ? (request.headers.get('user-agent') || '').slice(0, 450) : '',
+                meta_source_url: metaConsent ? (request.headers.get('referer') || '').slice(0, 450) : '',
             },
         },
         useDirectCharge ? { stripeAccount: organiserStripeAccountId! } : undefined

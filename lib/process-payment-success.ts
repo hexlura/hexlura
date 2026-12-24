@@ -342,7 +342,9 @@ export async function processPaymentIntentSucceeded(paymentIntent: Stripe.Paymen
     // iOS tracking limits and buyers who close the tab before the success page loads.
     // event_id = booking_ref, matching the browser Pixel's eventID so Meta dedupes the pair.
     // Free bookings (£0) are skipped: a zero-value Purchase would poison ad optimisation.
-    if (totalPence > 0) {
+    // HX-54: only for buyers who accepted cookies at checkout (meta_consent '1'). Declined, no
+    // answer, or a payment started before this rule (no flag) sends nothing to Meta.
+    if (totalPence > 0 && meta.meta_consent === '1') {
         await sendMetaEvent({
             eventName: 'Purchase',
             eventId: booking.booking_ref,
