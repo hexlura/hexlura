@@ -60,14 +60,14 @@ export default async function FeesPage() {
             {hasBookingFee && (
                 <section className="mb-10">
                     <h2 className={h2}>EXAMPLES (ONE TICKET)</h2>
-                    <div className={`${card} p-0 overflow-hidden`}>
+                    <div className="bg-card rounded-2xl border border-border shadow-soft overflow-hidden">
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="text-left text-muted border-b border-border">
-                                    <th className="px-5 py-3 font-semibold">Ticket price</th>
-                                    <th className="px-5 py-3 font-semibold">Booking fee</th>
-                                    {hasOrderFee && <th className="px-5 py-3 font-semibold">Order fee</th>}
-                                    <th className="px-5 py-3 font-semibold">You pay</th>
+                                    <th className="px-3 sm:px-5 py-3 font-semibold">Ticket price</th>
+                                    <th className="px-3 sm:px-5 py-3 font-semibold">Booking fee</th>
+                                    {hasOrderFee && <th className="px-3 sm:px-5 py-3 font-semibold">Order fee</th>}
+                                    <th className="px-3 sm:px-5 py-3 font-semibold">You pay</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
@@ -75,10 +75,10 @@ export default async function FeesPage() {
                                     const bf = calculateBookingFeePerTicket(p, fee)
                                     return (
                                         <tr key={p}>
-                                            <td className="px-5 py-3">{formatPence(p)}</td>
-                                            <td className="px-5 py-3">{formatPence(bf)}</td>
-                                            {hasOrderFee && <td className="px-5 py-3">{formatPence(fee.processingFeePence)}</td>}
-                                            <td className="px-5 py-3 font-semibold">{formatPence(p + bf + fee.processingFeePence)}</td>
+                                            <td className="px-3 sm:px-5 py-3 whitespace-nowrap">{formatPence(p)}</td>
+                                            <td className="px-3 sm:px-5 py-3 whitespace-nowrap">{formatPence(bf)}</td>
+                                            {hasOrderFee && <td className="px-3 sm:px-5 py-3 whitespace-nowrap">{formatPence(fee.processingFeePence)}</td>}
+                                            <td className="px-3 sm:px-5 py-3 font-semibold">{formatPence(p + bf + fee.processingFeePence)}</td>
                                         </tr>
                                     )
                                 })}
