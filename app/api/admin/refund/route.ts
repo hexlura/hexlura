@@ -7,6 +7,7 @@ import { notifyWaitlistForEvent } from '@/lib/waitlist'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { refundPayment } from '@/lib/stripe-refund'
 import { Resend } from 'resend'
+import { notifyHoldersTicketVoided } from '@/lib/tickets/transfer-server'
 
 function getResend() {
     return new Resend(process.env.RESEND_API_KEY || 'placeholder')
@@ -177,6 +178,9 @@ export async function POST(request: NextRequest) {
         .from('booking_items')
         .update({ status: 'cancelled' })
         .eq('booking_id', booking_id)
+
+    // Anyone holding a ticket that was sent to them from this order is told it no longer works.
+    await notifyHoldersTicketVoided(booking_id)
 
     // Reverse any promoter commission attributed to this booking (full refund)
     await reversePromoterEarningsForBooking(booking_id)

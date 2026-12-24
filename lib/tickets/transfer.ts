@@ -1,0 +1,164 @@
+// Ticket transfer ("Send to someone", HX-03) — shared rules.
+//
+// The database functions in migration 098 are the source of truth: they lock the ticket and
+// re-check everything at send/claim time. These helpers mirror the same rules so pages can
+// show the right button and message, and so every place that lists or emails tickets agrees
+// on who holds a ticket now.
+//
+// Kept free of server-only imports so scripts/test-ticket-transfer.mts can run it with plain node.
+
+export interface TransferItemFields {
+    holder_user_id?: string | null
+    transfer_status?: string | null
+    transfer_count?: number | null
+}
+
+export interface TransferEventFields {
+    status?: string | null
+    start_at: string
+    transfers_enabled?: boolean | null
+    transfer_cutoff_minutes?: number | null
+    transfer_max?: number | null
+}
+
+export interface TransferTicketTypeFields {
+    is_group?: boolean | null
+    requires_ticket_type_ids?: string[] | null
+}
+
+export const DEFAULT_TRANSFER_CUTOFF_MINUTES = 120
+export const DEFAULT_TRANSFER_MAX = 3
+
+// Choices shown to organisers. 0 = right up to the event start.
+export const TRANSFER_CUTOFF_OPTIONS: { minutes: number; label: string }[] = [
+    { minutes: 0, label: 'When the event starts' },
+    { minutes: 60, label: '1 hour before the event starts' },
+    { minutes: 120, label: '2 hours before the event starts' },
+    { minutes: 360, label: '6 hours before the event starts' },
+    { minutes: 720, label: '12 hours before the event starts' },
+    { minutes: 1440, label: '24 hours before the event starts' },
+    { minutes: 2880, label: '48 hours before the event starts' },
+]
+
+export const TRANSFER_MAX_OPTIONS = [1, 2, 3, 5, 10]
+
+/** The user who holds a ticket now. NULL holder = the booking's buyer, exactly as before transfers existed. */
+export function currentHolderId(item: TransferItemFields, buyerId: string | null | undefined): string | null {
+    return item.holder_user_id || buyerId || null
+}
+
+/** True while a ticket has been sent and nobody has claimed it yet (no one holds a working QR). */
+export function isTransferPending(item: TransferItemFields): boolean {
+    return item.transfer_status === 'pending'
+}
+
+/**
+ * Tickets the buyer still holds and can use: not sent away, not waiting to be claimed.
+ * Use this wherever the buyer gets QR codes (PDF, confirmation emails, resends).
+ */
+export function isHeldByBuyer(item: TransferItemFields, buyerId: string | null | undefined): boolean {
+    return !isTransferPending(item) && currentHolderId(item, buyerId) === (buyerId || null)
+}
+
+/** True if this ticket now belongs to someone other than the buyer. */
+export function isTransferredAway(item: TransferItemFields, buyerId: string | null | undefined): boolean {
+    return !!item.holder_user_id && item.holder_user_id !== buyerId
+}
+
+export function transferCutoffAt(event: TransferEventFields): Date {
+    const minutes = event.transfer_cutoff_minutes ?? DEFAULT_TRANSFER_CUTOFF_MINUTES
+    return new Date(new Date(event.start_at).getTime() - minutes * 60_000)
+}
+
+export function isLinkedChildTicket(tt: TransferTicketTypeFields | null | undefined): boolean {
+    return Array.isArray(tt?.requires_ticket_type_ids) && tt!.requires_ticket_type_ids!.length > 0
+}
+
+export type SendBlock =
+    | 'transfers_off' | 'event_closed' | 'not_confirmed' | 'cutoff_passed' | 'already_pending'
+    | 'limit_reached' | 'group_ticket' | 'child_ticket' | 'checked_in' | 'refund_open' | 'not_holder'
+
+/**
+ * Why the current holder can't send this ticket, or null if they can.
+ * Same checks as transfer_ticket_send() in migration 098, plus the Child Entry rule
+ * (kept here so the SQL doesn't depend on Child Entry's columns).
+ */
+export function sendBlockReason(args: {
+    item: TransferItemFields
+    buyerId: string | null | undefined
+    viewerId: string
+    bookingStatus: string | null | undefined
+    event: TransferEventFields
+    ticketType?: TransferTicketTypeFields | null
+    checkedIn: boolean
+    refundOpen: boolean
+    now?: Date
+}): SendBlock | null {
+    const now = args.now ?? new Date()
+    if (currentHolderId(args.item, args.buyerId) !== args.viewerId) return 'not_holder'
+    if (args.bookingStatus !== 'confirmed') return 'not_confirmed'
+    if (args.event.status !== 'published') return 'event_closed'
+    if (args.event.transfers_enabled === false) return 'transfers_off'
+    if (now >= transferCutoffAt(args.event)) return 'cutoff_passed'
+    if (isTransferPending(args.item)) return 'already_pending'
+    if ((args.item.transfer_count ?? 0) >= (args.event.transfer_max ?? DEFAULT_TRANSFER_MAX)) return 'limit_reached'
+    if (args.ticketType?.is_group) return 'group_ticket'
+    if (isLinkedChildTicket(args.ticketType)) return 'child_ticket'
+    if (args.checkedIn) return 'checked_in'
+    if (args.refundOpen) return 'refund_open'
+    return null
+}
+
+export const TRANSFER_ERROR_MESSAGES: Record<string, string> = {
+    not_found: 'This ticket could not be found.',
+    not_holder: 'Only the person holding this ticket can send it.',
+    not_confirmed: 'Only confirmed tickets can be sent.',
+    event_closed: 'This event is no longer open, so its tickets can\u2019t be sent.',
+    transfers_off: 'The organiser has turned off ticket transfers for this event.',
+    cutoff_passed: 'Ticket transfers for this event have closed.',
+    already_pending: 'This ticket has already been sent and is waiting to be claimed.',
+    limit_reached: 'This ticket has been passed on the most times this event allows.',
+    group_ticket: 'Group tickets can\u2019t be sent on.',
+    child_ticket: 'Child Entry tickets can\u2019t be sent on their own.',
+    checked_in: 'This ticket has already been used at the door.',
+    refund_open: 'A refund has been requested for this order, so its tickets can\u2019t be sent.',
+    no_qr: 'This ticket can\u2019t be sent. Please contact support.',
+    same_person: 'You can\u2019t send a ticket to yourself.',
+    bad_input: 'Please enter your friend\u2019s full name and a valid email address.',
+    // claim
+    already_claimed: 'This ticket has already been claimed.',
+    no_longer_available: 'This ticket is no longer available to claim.',
+    wrong_account: 'This ticket was sent to a different email address.',
+    own_ticket: 'You sent this ticket, so you can\u2019t claim it yourself.',
+    expired: 'The time to claim this ticket has passed, so it went back to the sender.',
+}
+
+export function transferErrorMessage(code: string | null | undefined): string {
+    return (code && TRANSFER_ERROR_MESSAGES[code]) || 'Something went wrong. Please try again.'
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function normaliseEmail(raw: unknown): string | null {
+    if (typeof raw !== 'string') return null
+    const email = raw.trim().toLowerCase()
+    if (email.length > 254 || !EMAIL_RE.test(email)) return null
+    return email
+}
+
+export function normaliseName(raw: unknown): string | null {
+    if (typeof raw !== 'string') return null
+    const name = raw.replace(/\s+/g, ' ').trim()
+    if (name.length < 2 || name.length > 80) return null
+    // No markup or control characters in a name that goes into emails and PDFs.
+    if (/[<>\u0000-\u001f]/.test(name)) return null
+    return name
+}
+
+/** "9 Dec 14:02" in UK time, as shown on My Tickets and the attendee list. */
+export function formatTransferTime(iso: string | null | undefined): string {
+    if (!iso) return ''
+    return new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
+    }).format(new Date(iso))
+}

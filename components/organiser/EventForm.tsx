@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic'
 import { CATEGORIES } from '@/lib/config/categories'
 import { DateTimePicker } from '@/components/organiser/DateTimePicker'
 import { REFUND_POLICIES } from '@/lib/refund-policy'
+import { DEFAULT_TRANSFER_CUTOFF_MINUTES, DEFAULT_TRANSFER_MAX, TRANSFER_CUTOFF_OPTIONS, TRANSFER_MAX_OPTIONS } from '@/lib/tickets/transfer'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { isPlausibleUrl } from '@/lib/validate-url'
 
@@ -265,6 +266,10 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
     const [maxTicketsPerOrder] = useState(event?.max_tickets_per_order || 10)
     const [minAge, setMinAge] = useState(event?.min_age || 0)
     const [refundPolicy, setRefundPolicy] = useState(event?.refund_policy || REFUND_POLICIES[2])
+    // Ticket transfer (HX-03): buyers may send tickets to friends unless the organiser turns it off.
+    const [transfersEnabled, setTransfersEnabled] = useState(event?.transfers_enabled ?? true)
+    const [transferCutoff, setTransferCutoff] = useState(event?.transfer_cutoff_minutes ?? DEFAULT_TRANSFER_CUTOFF_MINUTES)
+    const [transferMax, setTransferMax] = useState(event?.transfer_max ?? DEFAULT_TRANSFER_MAX)
     const [ticketAvailability, setTicketAvailability] = useState<'on_sale' | 'coming_soon'>(event?.ticket_availability || 'on_sale')
     const [isUnlisted, setIsUnlisted] = useState(event?.is_unlisted ?? false)
     const [unlistedSaving, setUnlistedSaving] = useState(false)
@@ -388,7 +393,8 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
         if (!dirtyMountedRef.current) { dirtyMountedRef.current = true; return }
         setDirty(true)
     }, [title, category, tags, description, youtubeUrl, startAt, endAt, checkinStartAt, checkinEndAt,
-        venueName, venueAddress, venueCity, venuePostcode, minAge, refundPolicy, ticketAvailability])
+        venueName, venueAddress, venueCity, venuePostcode, minAge, refundPolicy, ticketAvailability,
+        transfersEnabled, transferCutoff, transferMax])
 
     // NEW-4: events saved without a city (copies made before the duplicate fix, and older events)
     // reopened with an empty required City. When that happens, fill it from the saved postcode
@@ -471,6 +477,9 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
             max_tickets_per_order: maxTicketsPerOrder,
             refund_policy: refundPolicy,
             ticket_availability: ticketAvailability,
+            transfers_enabled: transfersEnabled,
+            transfer_cutoff_minutes: transferCutoff,
+            transfer_max: transferMax,
         }
     }
 
@@ -1271,6 +1280,43 @@ export function EventForm({ organiserId, event, ticketTypes: initTickets, stripe
                     >
                         <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${isUnlisted ? 'right-1' : 'left-1'}`} />
                     </button>
+                </div>
+
+                <div className="border-t border-border mt-4 pt-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-medium">Let buyers send tickets to friends</p>
+                            <p className="text-xs text-muted mt-0.5">
+                                The friend gets a new QR code and their name shows in your attendee list. The old QR stops working. Tickets can&apos;t be resold.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={transfersEnabled}
+                            aria-label="Let buyers send tickets to friends"
+                            onClick={() => setTransfersEnabled(v => !v)}
+                            className={`w-10 h-6 rounded-full relative transition-colors shrink-0 ${transfersEnabled ? 'bg-accent' : 'bg-border'}`}
+                        >
+                            <span className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${transfersEnabled ? 'right-1' : 'left-1'}`} />
+                        </button>
+                    </div>
+                    {transfersEnabled && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                            <div>
+                                <label className={labelClass}>Stop transfers</label>
+                                <ThemedSelect value={String(transferCutoff)} onChange={e => setTransferCutoff(parseInt(e.target.value, 10))} className={inputClass}>
+                                    {TRANSFER_CUTOFF_OPTIONS.map(o => <option key={o.minutes} value={o.minutes}>{o.label}</option>)}
+                                </ThemedSelect>
+                            </div>
+                            <div>
+                                <label className={labelClass}>Times one ticket can be passed on</label>
+                                <ThemedSelect value={String(transferMax)} onChange={e => setTransferMax(parseInt(e.target.value, 10))} className={inputClass}>
+                                    {TRANSFER_MAX_OPTIONS.map(n => <option key={n} value={n}>{n === 1 ? 'Once' : `Up to ${n} times`}</option>)}
+                                </ThemedSelect>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 

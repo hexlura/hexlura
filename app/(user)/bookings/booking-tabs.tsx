@@ -48,6 +48,7 @@ function BookingCard({ booking }: { booking: Booking }) {
                     <p className="text-xs font-mono text-muted">
                         {booking.booking_ref}
                         {ticketCount > 0 && <span className="font-sans"> · {ticketCount} ticket{ticketCount > 1 ? 's' : ''}</span>}
+                        {(booking as Booking & { received?: boolean }).received && <span className="font-sans"> · sent to you</span>}
                     </p>
                 </div>
                 <div className="text-right shrink-0">

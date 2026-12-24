@@ -6,6 +6,7 @@ import { reversePromoterEarningsForBooking } from '@/lib/promoter-earnings'
 import { notifyWaitlistForEvent } from '@/lib/waitlist'
 import { notifyAdmins } from '@/lib/notify-admins'
 import { refundPayment } from '@/lib/stripe-refund'
+import { notifyHoldersTicketVoided } from '@/lib/tickets/transfer-server'
 
 export async function POST(_request: NextRequest, { params }: { params: { id: string } }) {
     const supabase = createClient()
@@ -107,6 +108,8 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
 
     // Reverse any promoter commission attributed to this booking (full refund) — only if we flipped it
     if (flipped && flipped.length > 0) await reversePromoterEarningsForBooking(booking.id)
+    // Anyone holding a ticket that was sent to them from this order is told it no longer works.
+    if (flipped && flipped.length > 0) await notifyHoldersTicketVoided(booking.id)
 
     // Notify waitlisted users that a spot has opened up
     const { data: refundBooking } = await adminClient

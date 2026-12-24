@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateTicketsPdf, type TicketPdfData } from '@/lib/tickets/generateTicketPdf'
+import { isHeldByBuyer } from '@/lib/tickets/transfer'
 
 export async function GET(
     request: Request,
@@ -12,11 +13,18 @@ export async function GET(
     const indexParam = searchParams.get('index')
     const requestedIndex = indexParam ? parseInt(indexParam, 10) : null
     const accessToken = searchParams.get('token')
+    const itemParam = searchParams.get('item')
+    const requestedItemId = itemParam && /^[0-9a-f-]{36}$/i.test(itemParam) ? itemParam : null
 
     const BOOKING_SELECT = '*, event:events(title, start_at, end_at, venue_name, venue_address, category, organiser_id), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size))'
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let booking: any = null
+    // Which tickets of the order this viewer may download (ticket transfer, migration 098):
+    //   'buyer'  – the buyer's own link or session: only tickets the buyer still holds
+    //   'holder' – someone a ticket was sent to: only the tickets they hold
+    //   'all'    – the event's organiser or an admin
+    let access: 'buyer' | 'holder' | 'all' = 'buyer'
 
     // Token path — the link in the confirmation email carries a long, unguessable
     // per-booking token, so it works without any login (guests included), while a bare
@@ -39,7 +47,7 @@ export async function GET(
         const supabase = createClient()
         const { data: { user: sessionUser } } = await supabase.auth.getUser()
         if (!sessionUser) {
-            const nextPath = `/api/tickets/${ref}/pdf${indexParam ? `?index=${indexParam}` : ''}`
+            const nextPath = `/api/tickets/${ref}/pdf${requestedItemId ? `?item=${requestedItemId}` : indexParam ? `?index=${indexParam}` : ''}`
             return NextResponse.redirect(new URL(`/auth/login?next=${encodeURIComponent(nextPath)}`, request.url))
         }
         user = sessionUser
@@ -51,6 +59,21 @@ export async function GET(
             .eq('user_id', user.id)
             .single()
         booking = ownBooking
+
+        // A ticket sent to this user from someone else's order
+        if (!booking) {
+            const holderClient = createAdminClient()
+            const { data: heldBooking } = await holderClient
+                .from('bookings')
+                .select(BOOKING_SELECT)
+                .eq('booking_ref', ref)
+                .single()
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            if (heldBooking && ((heldBooking.items || []) as any[]).some(i => i.holder_user_id === user!.id && i.transfer_status !== 'pending')) {
+                booking = heldBooking
+                access = 'holder'
+            }
+        }
 
         // Secondary check: allow organisers to download tickets for their own events
         if (!booking) {
@@ -70,6 +93,7 @@ export async function GET(
 
                 if (orgBooking && (orgBooking.event as { organiser_id?: string } | null)?.organiser_id === organiser.id) {
                     booking = orgBooking
+                    access = 'all'
                 }
             }
         }
@@ -92,6 +116,7 @@ export async function GET(
 
                 if (anyBooking) {
                     booking = anyBooking
+                    access = 'all'
                 }
             }
         }
@@ -155,10 +180,26 @@ export async function GET(
         unit_price_pence: number
         attendee_name: string | null
         attendee_email: string | null
+        holder_user_id?: string | null
+        transfer_status?: string | null
         ticket_type?: { name: string; is_group?: boolean; group_size?: number } | null
     }
 
-    const allItems: BookingItem[] = booking.items || []
+    const bookingItems: BookingItem[] = booking.items || []
+    let allItems: BookingItem[] = (
+        access === 'all'
+            ? bookingItems
+            : access === 'holder'
+                ? bookingItems.filter(i => i.holder_user_id === user?.id && i.transfer_status !== 'pending')
+                : bookingItems.filter(i => isHeldByBuyer(i, booking.user_id))
+    )
+    if (requestedItemId) {
+        allItems = allItems.filter(i => i.id === requestedItemId)
+        if (!allItems.length) return NextResponse.json({ error: 'Ticket not found' }, { status: 404 })
+    }
+    if (!allItems.length) {
+        return NextResponse.json({ error: 'No tickets to show. Any tickets on this order were sent to someone else.' }, { status: 404 })
+    }
 
     // Build one descriptor per physical ticket.
     // After the migration, each booking_item row has quantity=1 and its own unique qr_code.
@@ -179,6 +220,7 @@ export async function GET(
         // owner's account profile — correct even when someone books on another
         // person's behalf, or for group tickets with multiple named attendees.
         const holderName = item.attendee_name || item.attendee_email || bookingOwnerFallback
+        // (After a transfer is claimed, attendee_name/email are the new holder's.)
 
         if (isGroup) {
             // Group tickets already had one-row-per-member inserted by webhook
@@ -234,7 +276,9 @@ export async function GET(
     }))
 
     const pdfBuffer = await generateTicketsPdf(pdfDataList)
-    const filename = requestedIndex !== null
+    const filename = requestedItemId
+        ? `hexlura-${booking.booking_ref}-ticket.pdf`
+        : requestedIndex !== null
         ? `hexlura-${booking.booking_ref}-ticket-${requestedIndex}-of-${total}.pdf`
         : `hexlura-${booking.booking_ref}.pdf`
 

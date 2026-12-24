@@ -16,6 +16,8 @@ interface Attendee {
     bookedAt: string
     checkedIn: boolean
     checkedInAt: string | null
+    transferred?: boolean
+    transferPending?: boolean
 }
 
 interface AttendeesClientProps {
@@ -191,6 +193,8 @@ export function AttendeesClient({ eventId, eventTitle, attendees, ticketTypes }:
                                                 {a.totalInGroup > 1 && (
                                                     <span className="text-muted text-xs font-normal ml-1">({a.ticketIndex}/{a.totalInGroup})</span>
                                                 )}
+                                                {a.transferred && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warm-amber/15 text-warm-amberText">Transferred</span>}
+                                                {a.transferPending && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warm-red/10 text-warm-red">Being transferred</span>}
                                             </td>
                                             <td className="py-3.5 px-4 text-muted text-xs">{a.email}</td>
                                             <td className="py-3.5 px-4">{a.ticketTypeName}</td>
@@ -237,6 +241,8 @@ export function AttendeesClient({ eventId, eventTitle, attendees, ticketTypes }:
                                             {a.totalInGroup > 1 && (
                                                 <span className="text-muted text-xs font-normal ml-1">({a.ticketIndex}/{a.totalInGroup})</span>
                                             )}
+                                            {a.transferred && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warm-amber/15 text-warm-amberText">Transferred</span>}
+                                            {a.transferPending && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warm-red/10 text-warm-red">Being transferred</span>}
                                         </p>
                                         {a.checkedIn ? (
                                             <span className="text-[11px] font-semibold text-warm-green bg-warm-green/10 px-2 py-0.5 rounded-full">

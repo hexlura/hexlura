@@ -3,6 +3,7 @@ import { render } from '@react-email/components'
 import BookingConfirmation from '@/emails/booking-confirmation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
+import { isHeldByBuyer } from '@/lib/tickets/transfer'
 import UserWelcome from '@/emails/user-welcome'
 import OrganiserWelcome from '@/emails/organiser-welcome'
 import PromoterWelcome from '@/emails/promoter-welcome'
@@ -74,15 +75,19 @@ export async function sendBookingConfirmationEmail(data: BookingEmailData) {
 
         const { data: bookingRow } = await adminClient
             .from('bookings')
-            .select('ticket_access_token')
+            .select('ticket_access_token, user_id')
             .eq('id', data.bookingId)
             .single()
         const accessToken = (bookingRow as { ticket_access_token?: string } | null)?.ticket_access_token
+        const buyerId = (bookingRow as { user_id?: string | null } | null)?.user_id ?? null
 
-        const { data: itemRows } = await adminClient
+        const { data: allItemRows } = await adminClient
             .from('booking_items')
-            .select('id, qr_code, quantity, ticket_type:ticket_types(name, is_group, group_size)')
+            .select('*, ticket_type:ticket_types(name, is_group, group_size)')
             .eq('booking_id', data.bookingId)
+        // Only the tickets the buyer still holds: a ticket sent to a friend has the friend's QR
+        // now, and one waiting to be claimed has no usable QR (ticket transfer, migration 098).
+        const itemRows = (allItemRows || []).filter(i => isHeldByBuyer(i as { holder_user_id?: string | null; transfer_status?: string | null }, buyerId))
 
         let organiserName: string | undefined
         if (data.organiserId) {
