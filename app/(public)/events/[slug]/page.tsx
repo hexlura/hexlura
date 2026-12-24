@@ -212,6 +212,11 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
     const mapsQuery = hideAddress
         ? [areaText, 'UK'].filter(Boolean).join(' ')
         : `${event.venue_address} ${event.venue_name}`;
+    // The widget is a client component, so its props are in the page source: a hidden address
+    // (and the exact map pin) must not travel with them.
+    const widgetEvent = hideAddress
+        ? { ...event, venue_address: null, venue_postcode: null, lat: null, lng: null, venue_lat: null, venue_lng: null }
+        : event;
     const faqs = cleanFaqs(event.faqs);
     const lineup = cleanLineup(event.lineup);
 
@@ -525,7 +530,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                         {/* Booking widget */}
                         {event.status !== 'cancelled' && (
                             <div id="booking-widget">
-                                <BookingWidget event={event} ticketTypes={ticketTypes} feeConfig={bookingFeeConfig} />
+                                <BookingWidget event={widgetEvent} ticketTypes={ticketTypes} feeConfig={bookingFeeConfig} />
                             </div>
                         )}
 
