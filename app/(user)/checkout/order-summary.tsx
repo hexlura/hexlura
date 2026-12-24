@@ -54,7 +54,7 @@ export default function OrderSummary() {
             {feesWaived && (
                 <p className="text-xs text-muted text-right mt-1">No booking fee on a free order</p>
             )}
-            <p className="text-xs text-muted mt-3">Fees are non-refundable</p>
+            <p className="text-xs text-muted mt-3">Fees are non-refundable. Refunds cover the ticket price only.</p>
         </div>
     )
 }

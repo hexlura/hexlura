@@ -159,7 +159,7 @@ export default function TermsClient() {
 
                     <h3 style={sectionStyle}>5. Refunds and Cancellations</h3>
                     <p style={bodyStyle}>5.1 Refund eligibility is determined by the Organiser&apos;s refund policy, which is displayed on the Event listing prior to purchase. It is your responsibility to review this policy before completing your purchase.</p>
-                    <p style={bodyStyle}>5.2 Booking fees are non-refundable under all circumstances, including where an Event is cancelled or postponed.</p>
+                    <p style={bodyStyle}>5.2 Booking Fees and the order processing fee are non-refundable under all circumstances, including where an Event is cancelled, postponed or rescheduled. Refunds cover the ticket price only.</p>
                     <p style={subStyle}>5.3 If an Event is cancelled by the Organiser:</p>
                     <ul style={{ paddingLeft: '24px', margin: '0 0 16px' }}>
                         {[

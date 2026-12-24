@@ -29,21 +29,32 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
 
     const { data: event } = await adminClient
         .from('events')
-        .select('title, start_at')
+        .select('title, start_at, organiser_id')
         .eq('id', eventId)
         .single()
 
     const { data: bookings } = await adminClient
         .from('bookings')
-        .select('id, booking_ref, user_id, total_pence, stripe_payment_intent_id')
+        .select('id, booking_ref, user_id, total_pence, ticket_subtotal_pence, discount_pence, stripe_payment_intent_id')
         .eq('event_id', eventId)
         .eq('status', 'confirmed')
+
+    // Direct charges live on the organiser's own Stripe account: refunds must be made there.
+    let organiserStripeAccount: string | null = null
+    if (event?.organiser_id) {
+        const { data: op, error: opErr } = await adminClient.from('organiser_profiles').select('stripe_account_id').eq('id', event.organiser_id).maybeSingle()
+        if (opErr) console.error('Could not read organiser Stripe account for refunds:', opErr.message)
+        organiserStripeAccount = (op as { stripe_account_id?: string | null } | null)?.stripe_account_id ?? null
+    }
 
     let refundedCount = 0
     let totalRefundedPence = 0
     const failedBookingRefs: string[] = []
 
-    for (const booking of (bookings || []) as { id: string; booking_ref: string; user_id: string | null; total_pence: number | null; stripe_payment_intent_id: string | null }[]) {
+    for (const booking of (bookings || []) as { id: string; booking_ref: string; user_id: string | null; total_pence: number | null; ticket_subtotal_pence: number | null; discount_pence: number | null; stripe_payment_intent_id: string | null }[]) {
+        // Hexlura's rule: only the ticket price is refunded. The booking fee and the order
+        // processing fee are never refunded, even when the whole event is cancelled.
+        const ticketNetPence = Math.max(0, (booking.ticket_subtotal_pence || 0) - (booking.discount_pence || 0))
         // A failed Stripe refund must not fall through to marking the booking
         // refunded and telling the buyer their money is on its way — that
         // voids their tickets for a refund that never happened. Skip this
@@ -67,10 +78,16 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
             }
             continue
         }
-        if (isStripePaymentIntent(booking.stripe_payment_intent_id)) {
+        if (isStripePaymentIntent(booking.stripe_payment_intent_id) && ticketNetPence > 0) {
             try {
-                // Full refund; also takes the organiser's share back on destination charges.
-                await refundPayment({ paymentIntentId: booking.stripe_payment_intent_id, bookingRef: booking.booking_ref })
+                // Ticket price only; also takes the organiser's share back on destination charges.
+                await refundPayment({
+                    paymentIntentId: booking.stripe_payment_intent_id,
+                    amountPence: ticketNetPence,
+                    ticketNetPence,
+                    bookingRef: booking.booking_ref,
+                    fallbackStripeAccount: organiserStripeAccount,
+                })
             } catch (err) {
                 console.error(`Stripe refund failed for booking ${booking.booking_ref}:`, err)
                 failedBookingRefs.push(booking.booking_ref)
@@ -92,14 +109,14 @@ export async function refundAllBookingsForEvent(eventId: string): Promise<Refund
                 user_id: booking.user_id,
                 type: 'event_cancelled',
                 title: 'Event cancelled',
-                body: `${event?.title ?? 'An event'} has been cancelled. If you paid, a full refund is on its way.`,
+                body: `${event?.title ?? 'An event'} has been cancelled. If you paid, a refund of the ticket price is on its way (booking and order fees are non-refundable).`,
                 link: '/bookings',
             })
             if (eventCancelledNotifyErr) console.error('Failed to insert event_cancelled notification:', eventCancelledNotifyErr.message)
         }
 
         refundedCount++
-        totalRefundedPence += booking.total_pence || 0
+        totalRefundedPence += ticketNetPence
     }
 
     if (failedBookingRefs.length) {

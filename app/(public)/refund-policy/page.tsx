@@ -18,7 +18,7 @@ export default async function RefundPolicyPage() {
         <h1 style={{ fontFamily: 'var(--font-bebas-neue), Bebas Neue, sans-serif', fontSize: 48, color: '#1A0E0C', marginBottom: 8 }}>
           REFUND POLICY
         </h1>
-        <p style={{ fontSize: 11, color: '#6B5D56', marginBottom: 40 }}>Last updated: August 2026</p>
+        <p style={{ fontSize: 11, color: '#6B5D56', marginBottom: 40 }}>Last updated: December 2026</p>
 
         <h2 style={{ fontFamily: 'var(--font-bebas-neue), Bebas Neue, sans-serif', fontSize: 28, color: '#E63950', marginTop: 40, marginBottom: 16 }}>Event-Specific Refund Policies</h2>
         <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 16, color: '#6B5D56', lineHeight: 1.8, marginBottom: 16 }}>
@@ -29,7 +29,7 @@ export default async function RefundPolicyPage() {
 
         <h2 style={{ fontFamily: 'var(--font-bebas-neue), Bebas Neue, sans-serif', fontSize: 28, color: '#E63950', marginTop: 40, marginBottom: 16 }}>If an Event Is Cancelled</h2>
         <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 16, color: '#6B5D56', lineHeight: 1.8, marginBottom: 16 }}>
-          If an organiser cancels an event, every ticket holder receives a full refund of everything they paid, including the booking fee, automatically to their original payment method. You do not need to request this — we email you as soon as it happens.
+          If an organiser cancels an event, every ticket holder receives a refund of the ticket price they paid, automatically to their original payment method. The booking fee and the order processing fee are not refunded. You do not need to request this — we email you as soon as it happens.
         </p>
 
         <div style={{ borderTop: '1px solid #F1E7E2', margin: '40px 0' }} />
@@ -42,9 +42,9 @@ export default async function RefundPolicyPage() {
 
         <div style={{ borderTop: '1px solid #F1E7E2', margin: '40px 0' }} />
 
-        <h2 style={{ fontFamily: 'var(--font-bebas-neue), Bebas Neue, sans-serif', fontSize: 28, color: '#E63950', marginTop: 40, marginBottom: 16 }}>Booking Fee</h2>
+        <h2 style={{ fontFamily: 'var(--font-bebas-neue), Bebas Neue, sans-serif', fontSize: 28, color: '#E63950', marginTop: 40, marginBottom: 16 }}>Booking and Order Fees</h2>
         <p style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 16, color: '#6B5D56', lineHeight: 1.8, marginBottom: 16 }}>
-          The platform booking fee is refunded in full when an event is cancelled by the organiser. For voluntary cancellations under an event&apos;s own refund policy, whether the booking fee is refunded depends on that event&apos;s stated terms.
+          Refunds cover the ticket price only. The booking fee and the order processing fee are non-refundable in all cases, including when an event is cancelled, postponed or rescheduled, and when a refund is given under an event&apos;s own refund policy.
         </p>
 
         <div style={{ borderTop: '1px solid #F1E7E2', margin: '40px 0' }} />

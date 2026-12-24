@@ -293,7 +293,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
         'No refunds': { label: 'No Refunds', cls: 'border-warm-red text-warm-red' },
         'Refunds up to 48 hours before event': { label: 'Refunds up to 48hrs before event', cls: 'border-warm-amber text-warm-amberText' },
         'Refunds up to 7 days before event': { label: 'Refunds up to 7 days before event', cls: 'border-warm-amber text-warm-amberText' },
-        'Full refunds always available': { label: 'Full Refunds Available', cls: 'border-warm-green text-warm-green' },
+        'Full refunds always available': { label: 'Refunds Available', cls: 'border-warm-green text-warm-green' },
     }
     // Keyed on the exact sentence EventForm saves (components/organiser/EventForm.tsx's REFUND_POLICIES).
     const refundPolicy = event.refund_policy ? policyMap[event.refund_policy] : undefined
@@ -543,7 +543,7 @@ export default async function EventDetailPage({ params }: { params: { slug: stri
                         {refundPolicy && (
                             <div className="mb-4">
                                 <span className={`inline-block px-3 py-1.5 rounded-full border text-xs font-semibold mb-1 ${refundPolicy.cls}`}>{refundPolicy.label}</span>
-                                <p className="text-xs text-muted">Booking fees are non-refundable</p>
+                                <p className="text-xs text-muted">Booking and order fees are non-refundable</p>
                             </div>
                         )}
 

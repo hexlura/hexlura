@@ -5,7 +5,7 @@ import { logAuditAction } from '@/lib/audit'
 import { reversePromoterEarningsForBooking } from '@/lib/promoter-earnings'
 import { notifyWaitlistForEvent } from '@/lib/waitlist'
 import { notifyAdmins } from '@/lib/notify-admins'
-import { refundPayment } from '@/lib/stripe-refund'
+import { refundPayment, organiserStripeAccountForBooking } from '@/lib/stripe-refund'
 import { notifyHoldersTicketVoided } from '@/lib/tickets/transfer-server'
 
 export async function POST(_request: NextRequest, { params }: { params: { id: string } }) {
@@ -57,6 +57,7 @@ export async function POST(_request: NextRequest, { params }: { params: { id: st
                 amountPence: refundAmount,
                 ticketNetPence: maxRefundablePence,
                 bookingRef: booking.booking_ref,
+                fallbackStripeAccount: await organiserStripeAccountForBooking(booking.id),
             })
             if (outcome.reversalError) {
                 await logAuditAction({

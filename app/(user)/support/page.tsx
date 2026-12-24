@@ -31,10 +31,10 @@ function fmt(d: string) {
 
 const FAQS: { q: string; a: string }[] = [
     { q: 'Where do I find my tickets?', a: 'Go to My Bookings — each confirmed booking has a QR code ticket you can show at the door or download as a PDF.' },
-    { q: 'Can I get a refund?', a: 'Refund rules are set by each event organiser and shown on the event page before you book. Contact the organiser or open a ticket here if you need help with a specific booking.' },
+    { q: 'Can I get a refund?', a: 'Refund rules are set by each event organiser and shown on the event page before you book. Refunds cover the ticket price only; booking and order fees are non-refundable. Contact the organiser or open a ticket here if you need help with a specific booking.' },
     { q: 'I didn’t get a confirmation email', a: 'Check your spam folder first. If it’s still missing, your tickets are always available in My Bookings regardless of email delivery.' },
     { q: 'How do I change my account email?', a: 'Go to Account Settings and use the Change Email option. We’ll send a confirmation link to the new address before the change takes effect.' },
-    { q: 'An organiser cancelled my event — what happens now?', a: 'You’ll be emailed automatically and your booking is refunded in full. No action is needed on your part.' },
+    { q: 'An organiser cancelled my event — what happens now?', a: 'You’ll be emailed automatically and the ticket price is refunded to your original payment method. Booking and order fees are non-refundable. No action is needed on your part.' },
 ]
 
 export default async function SupportPage() {

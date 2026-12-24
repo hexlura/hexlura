@@ -99,9 +99,9 @@ export default async function FeesPage() {
             <section className="mb-10">
                 <h2 className={h2}>REFUNDS</h2>
                 <div className={`${card} text-sm space-y-3`}>
-                    <p>If an event is cancelled, everyone gets back everything they paid, fees included.</p>
+                    <p>Refunds cover the ticket price only. The booking fee and the order processing fee are non-refundable in all cases, including when an event is cancelled.</p>
                     <p className="text-muted">
-                        Otherwise refunds follow the event&apos;s own refund policy. See the{' '}
+                        Whether you can get a refund if you can no longer attend depends on the event&apos;s own refund policy. See the{' '}
                         <Link href="/refund-policy" className="text-accent underline">refund policy</Link> for details.
                     </p>
                 </div>

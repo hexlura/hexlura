@@ -494,7 +494,7 @@ export async function sendEventCancelledEmail(data: {
 }): Promise<void> {
     try {
         const refundNote = data.hasPaidTickets
-            ? 'A full refund will be returned to your original payment method within 5–10 business days.'
+            ? 'The ticket price will be refunded to your original payment method within 5–10 business days. Booking and order fees are non-refundable.'
             : 'As your tickets were free, no refund is required.'
 
         const html = await render(EventCancelled({

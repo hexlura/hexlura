@@ -35,6 +35,12 @@ export interface RefundPaymentParams {
     stripeOptions?: Stripe.RequestOptions
     /** For the admin alert only. */
     bookingRef?: string
+    /**
+     * The organiser's connected account. Used only when the platform can't see the
+     * PaymentIntent (a direct charge lives on the organiser's account): the refund is then
+     * made there instead of failing.
+     */
+    fallbackStripeAccount?: string | null
 }
 
 export interface RefundPaymentResult {
@@ -44,7 +50,8 @@ export interface RefundPaymentResult {
 }
 
 export async function refundPayment(params: RefundPaymentParams): Promise<RefundPaymentResult> {
-    const { paymentIntentId, amountPence, ticketNetPence, stripeOptions, bookingRef } = params
+    const { paymentIntentId, amountPence, ticketNetPence, bookingRef, fallbackStripeAccount } = params
+    let stripeOptions = params.stripeOptions
     const stripe = getStripe()
 
     // Find the transfer (if any) BEFORE refunding, so a Stripe outage here stops the whole
@@ -59,6 +66,7 @@ export async function refundPayment(params: RefundPaymentParams): Promise<Refund
             // A direct charge lives on the organiser's account, so the platform can't see it:
             // carry on so the refund call below fails exactly as it did before this helper.
             if ((err as { code?: string }).code !== 'resource_missing') throw err
+            if (fallbackStripeAccount) stripeOptions = { ...(stripeOptions ?? {}), stripeAccount: fallbackStripeAccount }
         }
     }
 
@@ -99,4 +107,20 @@ export async function refundPayment(params: RefundPaymentParams): Promise<Refund
         }
         return { refund, reversedPence: 0, reversalError }
     }
+}
+
+/**
+ * The organiser's connected Stripe account for a booking, for refunding direct charges
+ * (which live on the organiser's account). Returns null when there is none or it can't be read.
+ */
+export async function organiserStripeAccountForBooking(bookingId: string): Promise<string | null> {
+    const { createAdminClient } = await import('@/lib/supabase/admin')
+    const adminClient = createAdminClient()
+    const { data: b, error: bErr } = await adminClient.from('bookings').select('event_id').eq('id', bookingId).maybeSingle()
+    if (bErr || !b?.event_id) return null
+    const { data: ev, error: evErr } = await adminClient.from('events').select('organiser_id').eq('id', b.event_id).maybeSingle()
+    if (evErr || !ev?.organiser_id) return null
+    const { data: op, error: opErr } = await adminClient.from('organiser_profiles').select('stripe_account_id').eq('id', ev.organiser_id).maybeSingle()
+    if (opErr) return null
+    return (op as { stripe_account_id?: string | null } | null)?.stripe_account_id ?? null
 }
