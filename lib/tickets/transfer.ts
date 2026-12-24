@@ -164,3 +164,15 @@ export function formatTransferTime(iso: string | null | undefined): string {
         day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
     }).format(new Date(iso))
 }
+
+// booking_items has no created_at, and Postgres returns a row it just updated last.
+// Sending a ticket updates its row, so without a fixed order "Ticket 1" would turn into
+// "Ticket 4" after a send. Sort by ticket type, then id, wherever tickets are numbered.
+export function sortItemsStable<T extends { id: string; ticket_type_id?: string | null }>(items: T[]): T[] {
+    return [...items].sort((a, b) => {
+        const ta = a.ticket_type_id ?? ''
+        const tb = b.ticket_type_id ?? ''
+        if (ta !== tb) return ta < tb ? -1 : 1
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+    })
+}

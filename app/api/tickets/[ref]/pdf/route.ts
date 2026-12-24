@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateTicketsPdf, type TicketPdfData } from '@/lib/tickets/generateTicketPdf'
-import { isHeldByBuyer } from '@/lib/tickets/transfer'
+import { isHeldByBuyer, sortItemsStable } from '@/lib/tickets/transfer'
 import { returnExpiredTransfers } from '@/lib/tickets/transfer-server'
 
 export async function GET(
@@ -197,7 +197,7 @@ export async function GET(
         ticket_type?: { name: string; is_group?: boolean; group_size?: number } | null
     }
 
-    const bookingItems: BookingItem[] = booking.items || []
+    const bookingItems: BookingItem[] = sortItemsStable(booking.items || [])
     let allItems: BookingItem[] = (
         access === 'all'
             ? bookingItems

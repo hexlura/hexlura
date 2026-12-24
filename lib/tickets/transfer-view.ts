@@ -3,12 +3,13 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-    currentHolderId, formatTransferTime, isTransferPending, sendBlockReason, transferCutoffAt,
+    currentHolderId, formatTransferTime, sortItemsStable, isTransferPending, sendBlockReason, transferCutoffAt,
     transferErrorMessage, type TransferEventFields, type TransferItemFields, type TransferTicketTypeFields,
 } from '@/lib/tickets/transfer'
 
 export interface TicketRowItem extends TransferItemFields {
     id: string
+    ticket_type_id?: string | null
     quantity: number | null
     attendee_name?: string | null
     ticket_type?: (TransferTicketTypeFields & { name?: string | null }) | null
@@ -73,7 +74,7 @@ export async function buildTicketRows(args: {
     const checkedIn = new Set(((checkins || []) as { booking_item_id: string }[]).map(c => c.booking_item_id))
 
     const rows: TicketRow[] = []
-    for (const item of args.items) {
+    for (const item of sortItemsStable(args.items)) {
         const holder = currentHolderId(item, args.buyerId)
         const ticketName = item.ticket_type?.name ?? 'Ticket'
         const pending = isTransferPending(item)
