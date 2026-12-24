@@ -1,8 +1,10 @@
 -- 098: ticket transfer ("Send to someone", build kit HX-03).
 --
--- Additive only: new nullable/defaulted columns, one new table, new functions and one new
--- trigger. Nothing is renamed or removed, and the app that runs today never reads or writes
--- any of it, so applying this before the app deploy changes nothing for live users.
+-- Additive: new defaulted columns, one new table, new functions and one new trigger. The one
+-- existing thing that changes is the buyer's read policy on booking_items, which gains a
+-- "not held by someone else" condition; every row today has no other holder, so it reads the
+-- same. The app that runs today never reads or writes any of the new parts, so applying this
+-- before the app deploy changes nothing for live users.
 --
 -- How it works
 --   * A ticket (booking_item) is held by the booking's buyer unless holder_user_id says
@@ -358,9 +360,12 @@ GRANT EXECUTE ON FUNCTION public.transfer_ticket_claim(text, uuid, text, text) T
 -- Refunds are whole-order and go back to the buyer's card, so a refund here would cancel the
 -- friend's ticket. Only blocks requests made from the browser (auth.uid() set); admin and
 -- organiser refunds go through server routes and are unaffected.
+-- SECURITY DEFINER: the inserting buyer can't see rows a friend now holds (policy above), and
+-- those are exactly the rows this check has to see.
 CREATE OR REPLACE FUNCTION public.block_refund_request_after_transfer()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
@@ -375,6 +380,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.block_refund_request_after_transfer() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS refund_request_transfer_guard ON public.refund_requests;
 CREATE TRIGGER refund_request_transfer_guard
