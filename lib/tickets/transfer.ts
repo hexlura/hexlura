@@ -169,9 +169,16 @@ export function formatTransferTime(iso: string | null | undefined): string {
 
 // booking_items has no created_at, and Postgres returns a row it just updated last.
 // Sending a ticket updates its row, so without a fixed order "Ticket 1" would turn into
-// "Ticket 4" after a send. Sort by ticket type, then id, wherever tickets are numbered.
-export function sortItemsStable<T extends { id: string; ticket_type_id?: string | null }>(items: T[]): T[] {
+// "Ticket 4" after a send. Sort by ticket type, then id, wherever tickets are numbered
+// (Child Entry tickets last).
+export function sortItemsStable<T extends {
+    id: string; ticket_type_id?: string | null; ticket_type?: { requires_ticket_type_ids?: string[] | null } | null
+}>(items: T[]): T[] {
     return [...items].sort((a, b) => {
+        // Child Entry (linked) tickets after the tickets that unlock them.
+        const la = isLinkedChildTicket(a.ticket_type) ? 1 : 0
+        const lb = isLinkedChildTicket(b.ticket_type) ? 1 : 0
+        if (la !== lb) return la - lb
         const ta = a.ticket_type_id ?? ''
         const tb = b.ticket_type_id ?? ''
         if (ta !== tb) return ta < tb ? -1 : 1
