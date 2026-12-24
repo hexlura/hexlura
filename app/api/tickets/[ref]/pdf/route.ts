@@ -197,7 +197,7 @@ export async function GET(
         ticket_type?: { name: string; is_group?: boolean; group_size?: number } | null
     }
 
-    const bookingItems: BookingItem[] = sortItemsStable(booking.items || [])
+    const bookingItems: BookingItem[] = sortItemsStable<BookingItem>(booking.items || [])
     let allItems: BookingItem[] = (
         access === 'all'
             ? bookingItems
