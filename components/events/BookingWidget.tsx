@@ -7,6 +7,7 @@ import { Event, TicketType } from '@/types';
 import { trackMetaEvent } from '@/components/analytics/MetaPixelEvents';
 import { fetchGuestCheckoutEnabled } from '@/lib/guest-checkout-client';
 import { formatPence, calculateBookingFeePerTicket, type FeeConfig } from '@/lib/fees';
+import { isLinkedTicket, linkedAllowance, unlockingNames, type LinkableTicket } from '@/lib/linked-tickets';
 
 type GroupTicketType = TicketType & { is_group?: boolean; group_size?: number };
 
@@ -69,8 +70,22 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
         setSelectedTickets(prev => ({ ...prev, [ticketId]: value }));
     };
 
-    const effectiveQty = (ticket: GroupTicketType) =>
-        selectedTickets[ticket.id] || 0;
+    // Linked tickets (e.g. a free Child Entry): unlocked only by the ordinary tickets chosen in this
+    // order. Their quantity is capped at what those allow, so lowering the adult tickets lowers
+    // them too. Ordinary tickets work exactly as before.
+    const typesById: Record<string, LinkableTicket> = Object.fromEntries(ticketTypes.map(t => [t.id, t]));
+    const ordinaryQty: Record<string, number> = Object.fromEntries(
+        ticketTypes.filter(t => !isLinkedTicket(t)).map(t => [t.id, selectedTickets[t.id] || 0]),
+    );
+    const allowanceFor = (ticket: GroupTicketType) => linkedAllowance(ticket, ordinaryQty, typesById);
+
+    const effectiveQty = (ticket: GroupTicketType) => {
+        const chosen = selectedTickets[ticket.id] || 0;
+        if (!isLinkedTicket(ticket)) return chosen;
+        const capped = Math.min(chosen, allowanceFor(ticket));
+        // Below the ticket's own minimum after the cap? Then none, as the quantity list offers
+        return capped < (ticket.min_per_order && ticket.min_per_order > 1 ? ticket.min_per_order : 1) ? 0 : capped;
+    };
 
     const subtotal = ticketTypes.reduce((sum, ticket) => {
         const qty = effectiveQty(ticket);
@@ -90,7 +105,9 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
     // A ticket whose organiser-set stop-selling date has passed shows as sold out even if stock remains
     const isTicketSoldOut = (t: (typeof ticketTypes)[number]) =>
         (t.quantity_total - t.quantity_sold) <= 0 || (!!t.sale_ends_at && new Date(t.sale_ends_at) < new Date());
-    const isAllSoldOut = !isComingSoon && ticketTypes.every(isTicketSoldOut);
+    // A linked ticket can't be bought alone, so it doesn't keep an otherwise sold-out event on sale
+    const ordinaryTypes = ticketTypes.filter(t => !isLinkedTicket(t));
+    const isAllSoldOut = !isComingSoon && (ordinaryTypes.length > 0 ? ordinaryTypes : ticketTypes).every(isTicketSoldOut);
     const isEventEnded = event.end_at ? new Date(event.end_at) < new Date() : false;
 
     useEffect(() => {
@@ -327,12 +344,16 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                         : 0;
                     const isGroup = ticket.is_group === true;
                     const groupSize = ticket.group_size || 1;
+                    const isLinked = isLinkedTicket(ticket);
+                    const allowance = isLinked ? allowanceFor(ticket) : 0;
+                    const isLocked = isLinked && allowance === 0;
+                    const qtyCap = isLinked ? Math.min(maxQty, available, allowance) : Math.min(maxQty, available);
 
                     return (
                         <div key={ticket.id} className={idx < ticketTypes.length - 1 ? 'border-b border-border' : ''}>
                             <div className={`flex items-center justify-between gap-3 py-3 ${isSoldOut ? 'opacity-50' : ''}`}>
                                 <div className="min-w-0 flex-1">
-                                    <p className="font-semibold text-sm flex items-center flex-wrap gap-x-2">
+                                    <p className={`font-semibold text-sm flex items-center flex-wrap gap-x-2 ${isLocked && !isSoldOut ? 'text-muted' : ''}`}>
                                         {ticket.name}
                                         {isGroup && (
                                             <span className="text-[11px] bg-border text-muted px-2 py-0.5 rounded-full whitespace-nowrap">
@@ -342,7 +363,25 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                     </p>
                                     {isSoldOut ? (
                                         <p className="text-xs font-semibold text-warm-red">Sold out</p>
+                                    ) : isLocked ? (
+                                        <p className="text-xs text-muted flex items-center gap-1">
+                                            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                                            {unlockingNames(ticket, typesById) ? `Only with ${unlockingNames(ticket, typesById)}` : 'Only with another ticket'}
+                                        </p>
+                                    ) : isLinked ? (
+                                        <p className="text-xs font-semibold text-warm-green">
+                                            Up to {allowance}{ticket.price_pence === 0 ? ' free' : ''} with the tickets you&apos;ve picked
+                                        </p>
                                     ) : ticket.description ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setExpanded(prev => ({ ...prev, [ticket.id]: !isExpanded }))}
+                                            className="text-xs text-muted hover:text-accent flex items-center gap-1"
+                                        >
+                                            {isExpanded ? '▴ Hide' : '▾ Details'}
+                                        </button>
+                                    ) : null}
+                                    {(isLinked && !isSoldOut && ticket.description) ? (
                                         <button
                                             type="button"
                                             onClick={() => setExpanded(prev => ({ ...prev, [ticket.id]: !isExpanded }))}
@@ -354,7 +393,7 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                 </div>
                                 <div className="flex items-center gap-3 shrink-0">
                                     <div className="text-right whitespace-nowrap">
-                                        <p className={`font-heading text-lg leading-none ${isSoldOut ? 'line-through' : ticket.price_pence === 0 ? 'text-warm-green' : ''}`}>
+                                        <p className={`font-heading text-lg leading-none ${isSoldOut ? 'line-through' : isLocked ? 'text-muted' : ticket.price_pence === 0 ? 'text-warm-green' : ''}`}>
                                             {ticket.price_pence === 0 ? 'Free' : formatPence(ticket.price_pence + ticketFee)}
                                         </p>
                                         {ticketFee > 0 && !isSoldOut && (
@@ -363,14 +402,15 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                                     </div>
                                     {!isSoldOut && (
                                         <select
-                                            value={quantity}
+                                            value={isLinked ? effectiveQty(ticket) : quantity}
                                             onChange={e => handleQuantityChange(ticket.id, parseInt(e.target.value))}
                                             aria-label={`Quantity for ${ticket.name}`}
-                                            className="bg-card border border-border rounded-lg px-2 py-1.5 text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-warm-red/25"
+                                            disabled={isLocked}
+                                            className={`bg-card border border-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-warm-red/25 ${isLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                                         >
                                             <option value={0}>0</option>
                                             {Array.from(
-                                                { length: Math.max(Math.min(maxQty, available) - minQty + 1, 0) },
+                                                { length: Math.max(qtyCap - minQty + 1, 0) },
                                                 (_, i) => minQty + i
                                             ).map(n => (
                                                 <option key={n} value={n}>{n}</option>
@@ -404,6 +444,9 @@ export default function BookingWidget({ event, ticketTypes, initialQuantities, f
                     {bookingFeeTotal + processingFee > 0 && (
                         <p className="text-xs text-muted text-right mt-0.5">incl. {formatPence(bookingFeeTotal + processingFee)} fee</p>
                     )}
+                    {ticketTypes.filter(t => isLinkedTicket(t) && t.price_pence === 0 && effectiveQty(t) > 0).map(t => (
+                        <p key={t.id} className="text-xs font-semibold text-warm-green text-right mt-0.5">+ {effectiveQty(t)} {t.name}, free</p>
+                    ))}
                 </div>
             )}
 

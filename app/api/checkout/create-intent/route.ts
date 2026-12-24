@@ -15,6 +15,7 @@ import { parseCartLines, maxPerOrder, minPerOrder } from '@/lib/checkout-items'
 import { findPromoByCode } from '@/lib/promo-lookup'
 import { notifyStockLevelIfCrossed } from '@/lib/notify-stock'
 import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-prefs'
+import { checkLinkedTickets, isLinkedTicket, type LinkableTicket } from '@/lib/linked-tickets'
 
 interface CheckoutItem {
     ticket_type_id: string
@@ -143,6 +144,8 @@ export async function POST(request: NextRequest) {
     // type — or capped to a number of tickets — is applied against only the
     // portion of the order it actually covers.
     const promoCartLines: PromoCartLine[] = []
+    // Every ticket type in the order, as read from the DB, for the linked-ticket check below
+    const orderTicketTypes: Record<string, LinkableTicket> = {}
 
     for (const item of items) {
         const { data: ticketType } = await supabase
@@ -197,14 +200,26 @@ export async function POST(request: NextRequest) {
             )
         }
 
+        orderTicketTypes[ticketType.id] = ticketType
+
         const linePence = ticketType.price_pence * item.quantity
         ticketSubtotalPence += linePence
-        promoCartLines.push({
-            ticket_type_id: item.ticket_type_id,
-            price_pence: ticketType.price_pence,
-            quantity: item.quantity,
-        })
+        // A free linked ticket (e.g. Child Entry) must not use up a promo code's ticket cap
+        if (!(isLinkedTicket(ticketType) && ticketType.price_pence === 0)) {
+            promoCartLines.push({
+                ticket_type_id: item.ticket_type_id,
+                price_pence: ticketType.price_pence,
+                quantity: item.quantity,
+            })
+        }
         totalBookingFeePence += calculateBookingFee(ticketType.price_pence, item.quantity, feeConfig)
+    }
+
+    // Linked tickets (e.g. a free Child Entry only with Gold, Silver or Premium): each one must be
+    // unlocked by enough ordinary tickets in this same order. Checked here, not only in the UI.
+    const linkedError = checkLinkedTickets(items, orderTicketTypes)
+    if (linkedError) {
+        return NextResponse.json({ error: linkedError }, { status: 400 })
     }
 
     // Apply promo code if provided

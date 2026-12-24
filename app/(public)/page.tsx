@@ -20,6 +20,7 @@ import { PAGE_KEYS, HOME_SECTION_KEYS } from '@/lib/page-controls/constants';
 import { getListingFees, buyerTicketPrice } from '@/lib/fees';
 import { FeeProvider } from '@/lib/fee-context';
 import { searchMatchesAnyEvent } from '@/lib/season-match';
+import { listingTicketTypes } from '@/lib/linked-tickets';
 // import { RevenueCalculator } from '@/components/organiser/RevenueCalculator'
 
 
@@ -86,7 +87,7 @@ export default async function HomePage() {
             .order('display_order', { ascending: true }),
         supabase
             .from('events')
-            .select('id, title, slug, banner_url, start_at, end_at, venue_name, venue_address, category, organiser_id, ticket_types(price_pence)')
+            .select('id, title, slug, banner_url, start_at, end_at, venue_name, venue_address, category, organiser_id, ticket_types(*)')
             .eq('status', 'published')
             .eq('is_unlisted', false)
             .eq('is_featured', true)
@@ -122,7 +123,7 @@ export default async function HomePage() {
     // DEV-15 / NEW-2: only logos of payment methods checkout really offers (see lib/payment-brands).
     const partners = onlyOfferedPaymentLogos(partnersRaw as Array<{ name: string | null; image_url: string | null }> | null);
 
-    type FeaturedRaw = FeaturedEvent & { organiser_id: string; ticket_types: { price_pence: number }[] };
+    type FeaturedRaw = FeaturedEvent & { organiser_id: string; ticket_types: { price_pence: number; requires_ticket_type_ids?: string[] | null }[] };
     const featuredEvents: FeaturedEvent[] = ((featuredRaw || []) as unknown as FeaturedRaw[]).map(e => ({
         id: e.id,
         title: e.title,
@@ -135,7 +136,8 @@ export default async function HomePage() {
         // All-in: cheapest ticket plus the buyer's booking fee (fee never decreases with price)
         min_price_pence: e.ticket_types?.length > 0
             ? buyerTicketPrice(
-                Math.min(...e.ticket_types.map((t: { price_pence: number }) => t.price_pence)),
+                // Linked tickets (e.g. a free Child Entry that needs an adult ticket) don't set the price
+                Math.min(...listingTicketTypes(e.ticket_types).map((t: { price_pence: number }) => t.price_pence)),
                 e.organiser_id,
                 listingFees,
             ).totalPence
