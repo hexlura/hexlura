@@ -17,7 +17,7 @@ export async function GET(
     const itemParam = searchParams.get('item')
     const requestedItemId = itemParam && /^[0-9a-f-]{36}$/i.test(itemParam) ? itemParam : null
 
-    const BOOKING_SELECT = '*, event:events(title, start_at, end_at, venue_name, venue_address, category, organiser_id), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size))'
+    const BOOKING_SELECT = '*, event:events(title, start_at, end_at, venue_name, venue_address, category, organiser_id), items:booking_items(*, ticket_type:ticket_types(name, is_group, group_size, requires_ticket_type_ids))'
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let booking: any = null
@@ -133,7 +133,7 @@ export async function GET(
         await returnExpiredTransfers(booking.id)
         const { data: fresh } = await createAdminClient()
             .from('booking_items')
-            .select('*, ticket_type:ticket_types(name, is_group, group_size)')
+            .select('*, ticket_type:ticket_types(name, is_group, group_size, requires_ticket_type_ids)')
             .eq('booking_id', booking.id)
         if (fresh) booking.items = fresh
     }
@@ -194,7 +194,7 @@ export async function GET(
         attendee_email: string | null
         holder_user_id?: string | null
         transfer_status?: string | null
-        ticket_type?: { name: string; is_group?: boolean; group_size?: number } | null
+        ticket_type?: { name: string; is_group?: boolean; group_size?: number; requires_ticket_type_ids?: string[] | null } | null
     }
 
     const bookingItems: BookingItem[] = sortItemsStable<BookingItem>(booking.items || [])
