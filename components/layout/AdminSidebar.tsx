@@ -99,6 +99,7 @@ const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
             { href: '/admin/system-status', label: 'System Status', exact: false, icon: 'pulse' },
             { href: '/admin/dev-tasks', label: 'Dev Tasks', exact: false, icon: 'tasks', badge: 'openDevTasks' },
             { href: '/admin/audit-log', label: 'Audit Log', exact: false, icon: 'log' },
+            { href: '/admin/ai-activity', label: 'AI Activity', exact: false, icon: 'log' },
         ],
     },
 ]
