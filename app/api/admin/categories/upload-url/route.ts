@@ -30,6 +30,8 @@ export async function POST(req: NextRequest) {
         signedUrl: data.signedUrl,
         token: data.token,
         path: data.path,
-        publicUrl: urlData.publicUrl,
+        // The file name is fixed per slug, so version the URL: a replaced image shows at once
+        // instead of the month-old cached copy.
+        publicUrl: `${urlData.publicUrl}?v=${Date.now()}`,
     })
 }

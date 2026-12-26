@@ -26,5 +26,5 @@ export async function POST(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
     const { data: urlData } = adminClient.storage.from('city-images').getPublicUrl(path)
-    return NextResponse.json({ url: urlData.publicUrl }, { status: 201 })
+    return NextResponse.json({ url: `${urlData.publicUrl}?v=${Date.now()}` }, { status: 201 })
 }
