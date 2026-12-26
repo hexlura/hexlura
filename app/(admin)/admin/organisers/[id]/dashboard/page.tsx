@@ -12,10 +12,44 @@ import { describeOrganiserFees, getOrganiserFeeRules } from '@/lib/fees'
 // and excluded (not treated as zero fee) so the total stays honest rather than silently wrong.
 //
 // Direct charges (organisers with both fees waived) are created on the organiser's own
-// connected account, so the platform lookup returns resource_missing. We then confirm the
-// intent on that account (same fallback as lib/event-settlement.ts). On a direct charge Stripe
-// bills its processing fee to the connected account, not to Hexlura, so Hexlura's cost for it
-// is 0 and it must not reduce Hexlura's net profit.
+// connected account, not the platform. On a direct charge Stripe bills its processing fee to
+// the connected account, not to Hexlura, so Hexlura's cost for it is 0 and it must not reduce
+// Hexlura's net profit. We only confirm the intent exists there.
+//
+// To avoid a wasted platform call (and Stripe's rate limit) for every direct charge, the
+// intent id is used as a routing hint: Stripe ids carry the last 10 characters of the account
+// that created them (pi_ + 6 chars + account fragment). Checked against live data on Dec 26:
+// every confirmed booking's intent matched exactly one of platform or organiser. The hint only
+// picks which account to ask first; a resource_missing still falls back to the other one.
+// Rate-limit errors are retried with backoff instead of being counted as failures.
+const CONCURRENCY = 6
+const MAX_RATE_LIMIT_RETRIES = 4
+
+function accountFragment(accountId: string | null): string | null {
+    return accountId && accountId.length > 10 ? accountId.slice(-10) : null
+}
+
+function isRateLimited(err: unknown): boolean {
+    const e = err as { type?: string; code?: string; statusCode?: number }
+    return e?.type === 'StripeRateLimitError' || e?.code === 'rate_limit' || e?.statusCode === 429
+}
+
+function isMissing(err: unknown): boolean {
+    return (err as { code?: string })?.code === 'resource_missing'
+}
+
+async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn()
+        } catch (err) {
+            if (!isRateLimited(err) || attempt >= MAX_RATE_LIMIT_RETRIES) throw err
+            const delay = 300 * 2 ** attempt + Math.floor(Math.random() * 200)
+            await new Promise(r => setTimeout(r, delay))
+        }
+    }
+}
+
 async function sumStripeFeesPence(
     paymentIntentIds: string[],
     connectAccountId: string | null,
@@ -24,26 +58,34 @@ async function sumStripeFeesPence(
     const unique = Array.from(new Set(paymentIntentIds))
     const feeByPi = new Map<string, number>()
     let failures = 0
-    const CONCURRENCY = 8
+    const connectedFragment = accountFragment(connectAccountId)
+
+    const platformFee = async (pi: string): Promise<number> => {
+        const intent = await withRateLimitRetry(() =>
+            stripe.paymentIntents.retrieve(pi, { expand: ['latest_charge.balance_transaction'] }),
+        )
+        const charge = intent.latest_charge as Stripe.Charge | null
+        const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null
+        return bt?.fee ?? 0
+    }
+    const directChargeFee = async (pi: string): Promise<number> => {
+        await withRateLimitRetry(() => stripe.paymentIntents.retrieve(pi, {}, { stripeAccount: connectAccountId! }))
+        return 0 // direct charge: Stripe's fee is the organiser's, not Hexlura's
+    }
+
     for (let i = 0; i < unique.length; i += CONCURRENCY) {
         const batch = unique.slice(i, i + CONCURRENCY)
         const results = await Promise.all(batch.map(async (pi): Promise<number | null> => {
+            const looksDirect = !!connectedFragment && pi.slice(9, 19) === connectedFragment
+            const first = looksDirect ? directChargeFee : platformFee
+            const second = connectAccountId ? (looksDirect ? platformFee : directChargeFee) : null
             try {
-                let intent: Stripe.PaymentIntent
                 try {
-                    intent = await stripe.paymentIntents.retrieve(pi, { expand: ['latest_charge.balance_transaction'] })
+                    return await first(pi)
                 } catch (err) {
-                    const code = (err as { code?: string }).code
-                    if (code === 'resource_missing' && connectAccountId) {
-                        // Throws (and counts as a failure) if it isn't on the organiser's account either.
-                        await stripe.paymentIntents.retrieve(pi, {}, { stripeAccount: connectAccountId })
-                        return 0 // direct charge: Stripe's fee is the organiser's, not Hexlura's
-                    }
+                    if (isMissing(err) && second) return await second(pi)
                     throw err
                 }
-                const charge = intent.latest_charge as Stripe.Charge | null
-                const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null
-                return bt?.fee ?? 0
             } catch (err) {
                 console.error(`Stripe fee lookup failed for ${pi}:`, err instanceof Error ? err.message : err)
                 return null
