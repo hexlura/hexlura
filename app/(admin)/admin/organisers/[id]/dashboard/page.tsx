@@ -10,7 +10,16 @@ import { describeOrganiserFees, getOrganiserFeeRules } from '@/lib/fees'
 // Stripe's own processing fee isn't stored in our DB, so the real net-profit figure needs a
 // live lookup per payment intent. Fetched with bounded concurrency; a failed lookup is logged
 // and excluded (not treated as zero fee) so the total stays honest rather than silently wrong.
-async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feeByPi: Map<string, number>; failures: number }> {
+//
+// Direct charges (organisers with both fees waived) are created on the organiser's own
+// connected account, so the platform lookup returns resource_missing. We then confirm the
+// intent on that account (same fallback as lib/event-settlement.ts). On a direct charge Stripe
+// bills its processing fee to the connected account, not to Hexlura, so Hexlura's cost for it
+// is 0 and it must not reduce Hexlura's net profit.
+async function sumStripeFeesPence(
+    paymentIntentIds: string[],
+    connectAccountId: string | null,
+): Promise<{ feeByPi: Map<string, number>; failures: number }> {
     const stripe = getStripe()
     const unique = Array.from(new Set(paymentIntentIds))
     const feeByPi = new Map<string, number>()
@@ -20,7 +29,18 @@ async function sumStripeFeesPence(paymentIntentIds: string[]): Promise<{ feeByPi
         const batch = unique.slice(i, i + CONCURRENCY)
         const results = await Promise.all(batch.map(async (pi): Promise<number | null> => {
             try {
-                const intent = await stripe.paymentIntents.retrieve(pi, { expand: ['latest_charge.balance_transaction'] })
+                let intent: Stripe.PaymentIntent
+                try {
+                    intent = await stripe.paymentIntents.retrieve(pi, { expand: ['latest_charge.balance_transaction'] })
+                } catch (err) {
+                    const code = (err as { code?: string }).code
+                    if (code === 'resource_missing' && connectAccountId) {
+                        // Throws (and counts as a failure) if it isn't on the organiser's account either.
+                        await stripe.paymentIntents.retrieve(pi, {}, { stripeAccount: connectAccountId })
+                        return 0 // direct charge: Stripe's fee is the organiser's, not Hexlura's
+                    }
+                    throw err
+                }
                 const charge = intent.latest_charge as Stripe.Charge | null
                 const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null
                 return bt?.fee ?? 0
@@ -121,7 +141,10 @@ export default async function AdminOrganiserDashboardPage({ params }: { params: 
     const paidPaymentIntentIds = confirmed
         .filter(b => b.stripe_payment_intent_id?.startsWith('pi_'))
         .map(b => b.stripe_payment_intent_id as string)
-    const { feeByPi, failures: stripeFeeFailures } = await sumStripeFeesPence(paidPaymentIntentIds)
+    const { feeByPi, failures: stripeFeeFailures } = await sumStripeFeesPence(
+        paidPaymentIntentIds,
+        (organiser as { stripe_account_id: string | null }).stripe_account_id ?? null,
+    )
     const stripeFeesPence = Array.from(feeByPi.values()).reduce((s, f) => s + f, 0)
     const netProfitPence = platformFeesCollectedPence - stripeFeesPence
 
