@@ -70,6 +70,9 @@ const nextConfig = {
         ]
     },
     images: {
+        // Keep resized images for 31 days, so Vercel doesn't re-resize (and bill) them every
+        // few hours. Anything that replaces an image must use a new URL (new name or ?v=).
+        minimumCacheTTL: 2678400,
         remotePatterns: [
             {
                 protocol: 'https',
