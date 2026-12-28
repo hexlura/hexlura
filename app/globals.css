@@ -164,7 +164,7 @@ html:has(.warm-theme)::-webkit-scrollbar-track,
   background: radial-gradient(900px 500px at 100% 15%, rgba(30,160,90,.10), transparent), radial-gradient(900px 500px at 0% 70%, rgba(230,57,80,.10), transparent), #FBF4F1;
 }
 .warm-theme:has([data-season="winter"]) {
-  --background: #F1F7FC; --surface: #F1F7FC; --border: #D8E6F2; --accent: #2878C8;
+  --background: #F1F7FC; --surface: #F1F7FC; --border: #D8E6F2;
   --panel: #0E2A47; --glow: rgba(110,190,255,.40); --s1: #7CC8FF; --s2: #BFE6FF; --s3: #FFFFFF;
   --season-bar: linear-gradient(90deg,#0e2a47,#1d4f7a,#0e2a47);
   --season-hero-tint: radial-gradient(800px 420px at 20% 10%, rgba(110,190,255,.30), transparent), radial-gradient(700px 400px at 90% 90%, rgba(190,160,255,.22), transparent);
@@ -172,7 +172,7 @@ html:has(.warm-theme)::-webkit-scrollbar-track,
   background: radial-gradient(900px 500px at 100% 15%, rgba(110,190,255,.14), transparent), radial-gradient(900px 500px at 0% 70%, rgba(190,160,255,.10), transparent), #F1F7FC;
 }
 .warm-theme:has([data-season="newyear"]) {
-  --background: #FBF7EA; --surface: #FBF7EA; --border: #EEE1B8; --accent: #B8860B;
+  --background: #FBF7EA; --surface: #FBF7EA; --border: #EEE1B8;
   --panel: #1A1300; --glow: rgba(245,197,24,.40); --s1: #F5C518; --s2: #FFE27A; --s3: #E63950;
   --season-bar: linear-gradient(90deg,#1a1300,#6b4b00,#1a1300);
   --season-hero-tint: radial-gradient(700px 400px at 15% 15%, rgba(245,197,24,.33), transparent), radial-gradient(700px 400px at 90% 90%, rgba(230,57,80,.3), transparent);
