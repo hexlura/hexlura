@@ -120,7 +120,7 @@ export default async function OrganiserDashboardPage() {
                 .from('payouts')
                 .select('net_pence, scheduled_at')
                 .eq('organiser_id', organiserId)
-                .eq('status', 'pending')
+                .in('status', ['pending', 'failed'])
             pendingPayouts = (pendingData || []) as typeof pendingPayouts
 
             const { data: paidData } = await serviceClient

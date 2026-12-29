@@ -39,7 +39,7 @@ export async function POST() {
         )
     }
 
-    // Update all pending payouts to requested
+    // Update all pending payouts to requested. Failed ones can be requested again.
     const { data: updated, error } = await serviceClient
         .from('payouts')
         .update({
@@ -47,7 +47,7 @@ export async function POST() {
             requested_at: new Date().toISOString(),
         })
         .eq('organiser_id', organiserId)
-        .eq('status', 'pending')
+        .in('status', ['pending', 'failed'])
         .select('net_pence')
 
     if (error) {

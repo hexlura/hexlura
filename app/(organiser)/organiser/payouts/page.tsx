@@ -95,8 +95,10 @@ export default async function OrganiserPayoutsPage() {
         p.event_id ? commissionByEventRoute[`${p.event_id}:${p.reference === AUTO_REF ? 'auto' : 'manual'}`] || 0 : 0
 
     const pendingBalance = payouts
-        .filter(p => p.status === 'pending')
+        .filter(p => p.status === 'pending' || p.status === 'failed')
         .reduce((s, p) => s + (p.net_pence || 0), 0)
+
+    const hasFailedPayout = payouts.some(p => p.status === 'failed')
 
     const requestedBalance = payouts
         .filter(p => p.status === 'requested')
@@ -240,7 +242,7 @@ export default async function OrganiserPayoutsPage() {
                         <span className="text-xs text-warm-green font-medium">✓ Connected</span>
                     )}
                 </div>
-                <WithdrawButton pendingBalance={pendingBalance} canRequestWithdrawal={canRequestWithdrawal} />
+                <WithdrawButton pendingBalance={pendingBalance} canRequestWithdrawal={canRequestWithdrawal} isRetry={hasFailedPayout} />
                 {requestedBalance > 0 && (
                     <p className="text-sm text-warm-orangeText bg-warm-orange/10 rounded-xl px-4 py-3 mt-4">
                         Withdrawal of {formatPence(requestedBalance)} requested — awaiting admin processing

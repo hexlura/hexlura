@@ -7,9 +7,10 @@ import { formatPence } from '@/lib/fees'
 interface Props {
     pendingBalance: number
     canRequestWithdrawal: boolean
+    isRetry: boolean
 }
 
-export function WithdrawButton({ pendingBalance, canRequestWithdrawal }: Props) {
+export function WithdrawButton({ pendingBalance, canRequestWithdrawal, isRetry }: Props) {
     const router = useRouter()
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
@@ -36,7 +37,7 @@ export function WithdrawButton({ pendingBalance, canRequestWithdrawal }: Props) 
                 disabled={loading}
                 className="bg-accent text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
-                {loading ? 'Requesting...' : `Request Withdrawal — ${formatPence(pendingBalance)}`}
+                {loading ? 'Requesting...' : `${isRetry ? 'Request Again' : 'Request Withdrawal'} — ${formatPence(pendingBalance)}`}
             </button>
             {error && <p className="text-warm-red text-xs mt-2">{error}</p>}
         </div>

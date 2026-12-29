@@ -41,7 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     const { data: payout } = await adminClient
         .from('payouts')
-        .select('id, status, net_pence, organiser_id, event_id, organiser_profiles(stripe_account_id, payout_method, bank_sort_code, bank_account_number, bank_details_changed_at, org_name, user_id, identity_status, identity_verified_at), events(title)')
+        .select('id, status, requested_at, net_pence, organiser_id, event_id, organiser_profiles(stripe_account_id, payout_method, bank_sort_code, bank_account_number, bank_details_changed_at, org_name, user_id, identity_status, identity_verified_at), events(title)')
         .eq('id', params.id)
         .single()
 
@@ -50,6 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     type PayoutWithOrg = {
         id: string
         status: string
+        requested_at: string | null
         net_pence: number | null
         organiser_id: string
         event_id: string | null
@@ -170,8 +171,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             const stripeClient = new stripe(process.env.STRIPE_SECRET_KEY ?? '', { apiVersion: '2026-02-25.clover' })
             // Idempotency key: a retried request for the same payout returns the
             // original transfer instead of creating another. A retry after a
-            // failure needs a fresh key (Stripe replays failures too).
-            const idempotencyKey = p.status === 'failed' ? `payout-${p.id}-retry-${Date.now()}` : `payout-${p.id}`
+            // failure needs a fresh key (Stripe replays failures too), so the key
+            // also changes when a failed payout is requested again.
+            const idempotencyKey = p.status === 'failed' ? `payout-${p.id}-retry-${Date.now()}` : `payout-${p.id}-${p.requested_at ?? 'new'}`
             const transfer = await stripeClient.transfers.create({
                 amount: p.net_pence || 0,
                 currency: 'gbp',
