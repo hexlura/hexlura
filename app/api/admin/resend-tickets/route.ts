@@ -4,7 +4,7 @@ import { render } from '@react-email/components'
 import BookingConfirmation from '@/emails/booking-confirmation'
 import { Resend } from 'resend'
 import { buildTicketDescriptors } from '@/lib/tickets/descriptors'
-import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
+import { buildEmailTickets } from '@/lib/tickets/emailTickets'
 import { isHeldByBuyer } from '@/lib/tickets/transfer'
 import { revealVenue } from '@/lib/venue-private'
 
@@ -147,37 +147,10 @@ export async function GET(req: NextRequest) {
         ? 0
         : Math.max(0, totalPence - (baseTotalPence - discountPence) - bookingFeePence)
 
-    const { data: orgProfileForPdf } = await supabase
-        .from('organiser_profiles')
-        .select('org_name')
-        .eq('id', booking.event.organiser_id)
-        .single()
-
     const descriptors = buildTicketDescriptors(heldItems, booking.booking_ref)
     const isCancelled = booking.status === 'refunded' || booking.status === 'cancelled'
 
-    const attachments = await Promise.all(descriptors.map(async (descriptor, i) => {
-        const pdfBuffer = await generateTicketPdf({
-            eventName: booking.event!.title,
-            eventCategory: booking.event!.category || undefined,
-            eventDate,
-            eventTime,
-            venueName: booking.event!.venue_name || 'TBC',
-            venueAddress: booking.event!.venue_address || '',
-            organiserName: orgProfileForPdf?.org_name,
-            bookingRef: booking.booking_ref,
-            holderName: buyerName,
-            ticketName: descriptor.ticketName,
-            token: descriptor.token,
-            isCancelled,
-            ticketIndex: i + 1,
-            ticketTotal: descriptors.length,
-        })
-        return {
-            filename: `${booking.booking_ref}-ticket-${i + 1}-of-${descriptors.length}.pdf`,
-            content: pdfBuffer,
-        }
-    }))
+    const { tickets, attachments } = await buildEmailTickets(isCancelled ? [] : descriptors)
 
     const html = await render(BookingConfirmation({
         buyerName,
@@ -193,6 +166,7 @@ export async function GET(req: NextRequest) {
         discountPence,
         totalPaid,
         downloadUrl: `https://www.hexlura.com/api/tickets/${booking.booking_ref}/pdf?token=${booking.ticket_access_token}`,
+        tickets,
     }))
 
     await getResend().emails.send({

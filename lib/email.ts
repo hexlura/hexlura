@@ -3,6 +3,7 @@ import { render } from '@react-email/components'
 import BookingConfirmation from '@/emails/booking-confirmation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
+import { buildEmailTickets } from '@/lib/tickets/emailTickets'
 import { isHeldByBuyer } from '@/lib/tickets/transfer'
 import UserWelcome from '@/emails/user-welcome'
 import OrganiserWelcome from '@/emails/organiser-welcome'
@@ -89,44 +90,9 @@ export async function sendBookingConfirmationEmail(data: BookingEmailData) {
         // now, and one waiting to be claimed has no usable QR (ticket transfer, migration 098).
         const itemRows = (allItemRows || []).filter(i => isHeldByBuyer(i as { holder_user_id?: string | null; transfer_status?: string | null }, buyerId))
 
-        let organiserName: string | undefined
-        if (data.organiserId) {
-            const { data: org } = await adminClient
-                .from('organiser_profiles')
-                .select('org_name')
-                .eq('id', data.organiserId)
-                .single()
-            organiserName = (org as { org_name?: string } | null)?.org_name
-        }
-
         const descriptors = buildTicketDescriptors((itemRows || []) as unknown as BookingItemRow[], data.bookingRef)
 
-        // Loaded only when a ticket PDF is actually needed. A top-level import pulled @react-pdf/pdfkit into
-        // every page that uses this file (login and sign-up included), where pdfkit's font files are not
-        // bundled, giving "Cannot find module .../pdfkit/js/standard-fonts/Helvetica.cjs" crashes.
-        const { generateTicketPdf } = await import('@/lib/tickets/generateTicketPdf')
-        const attachments = await Promise.all(descriptors.map(async (descriptor, i) => {
-            const pdfBuffer = await generateTicketPdf({
-                eventName: data.eventName,
-                eventCategory: data.eventCategory,
-                eventDate: data.eventDate,
-                eventTime: data.eventTime,
-                venueName: data.venueName || 'TBC',
-                venueAddress: data.venueAddress || '',
-                organiserName,
-                bookingRef: data.bookingRef,
-                holderName: data.buyerName || 'Ticket Holder',
-                ticketName: descriptor.ticketName,
-                token: descriptor.token,
-                isCancelled: false,
-                ticketIndex: i + 1,
-                ticketTotal: descriptors.length,
-            })
-            return {
-                filename: `${data.bookingRef}-ticket-${i + 1}-of-${descriptors.length}.pdf`,
-                content: pdfBuffer,
-            }
-        }))
+        const { tickets, attachments } = await buildEmailTickets(descriptors)
 
         const html = await render(BookingConfirmation({
             buyerName: data.buyerName || 'Valued Customer',
@@ -142,6 +108,7 @@ export async function sendBookingConfirmationEmail(data: BookingEmailData) {
             discountPence: data.discountPence,
             totalPaid,
             downloadUrl: `${appUrl}/api/tickets/${data.bookingRef}/pdf${accessToken ? `?token=${accessToken}` : ''}`,
+            tickets,
         }))
 
         await getResend().emails.send({

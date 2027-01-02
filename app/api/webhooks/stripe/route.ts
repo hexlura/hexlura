@@ -13,7 +13,7 @@ import { getOrganiserNotificationPrefs } from '@/lib/organiser-notification-pref
 import { refundPayment } from '@/lib/stripe-refund'
 import { syncRefundedCharge } from '@/lib/sync-stripe-refund'
 import { buildTicketDescriptors, type BookingItemRow } from '@/lib/tickets/descriptors'
-import { generateTicketPdf } from '@/lib/tickets/generateTicketPdf'
+import { buildEmailTickets } from '@/lib/tickets/emailTickets'
 import { Resend } from 'resend'
 import { isOrganiserNewBookingEmailOn } from '@/lib/email-switches'
 import { randomUUID } from 'crypto'
@@ -672,43 +672,16 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
             }
         }
 
-        // Buyer confirmation email — one PDF ticket attached per physical ticket
+        // Buyer confirmation email — one QR code shown in the email per physical ticket
         try {
             const { data: itemRows } = await supabase
                 .from('booking_items')
                 .select('id, qr_code, quantity, ticket_type:ticket_types(name, is_group, group_size)')
                 .eq('booking_id', booking.id)
 
-            const { data: orgProfileForPdf } = await supabase
-                .from('organiser_profiles')
-                .select('org_name')
-                .eq('id', eventData.organiser_id)
-                .single()
-
             const descriptors = buildTicketDescriptors((itemRows || []) as unknown as BookingItemRow[], booking.booking_ref)
 
-            const attachments = await Promise.all(descriptors.map(async (descriptor, i) => {
-                const pdfBuffer = await generateTicketPdf({
-                    eventName: eventData.title,
-                    eventCategory: eventData.category || undefined,
-                    eventDate,
-                    eventTime,
-                    venueName: eventData.venue_name || 'TBC',
-                    venueAddress: eventData.venue_address || '',
-                    organiserName: orgProfileForPdf?.org_name,
-                    bookingRef: booking.booking_ref,
-                    holderName: attendeeName || 'Ticket Holder',
-                    ticketName: descriptor.ticketName,
-                    token: descriptor.token,
-                    isCancelled: false,
-                    ticketIndex: i + 1,
-                    ticketTotal: descriptors.length,
-                })
-                return {
-                    filename: `${booking.booking_ref}-ticket-${i + 1}-of-${descriptors.length}.pdf`,
-                    content: pdfBuffer,
-                }
-            }))
+            const { tickets, attachments } = await buildEmailTickets(descriptors)
 
             const html = await render(BookingConfirmation({
                 buyerName: attendeeName || 'Valued Customer',
@@ -724,6 +697,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
                 discountPence,
                 totalPaid: `£${(totalPence / 100).toFixed(2)}`,
                 downloadUrl: `https://www.hexlura.com/api/tickets/${booking.booking_ref}/pdf?token=${booking.ticket_access_token}`,
+                tickets,
             }))
 
             await getResend().emails.send({

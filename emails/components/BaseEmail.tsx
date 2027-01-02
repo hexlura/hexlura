@@ -15,14 +15,16 @@ interface BaseEmailProps {
     previewText: string
     /** Small label in the header, e.g. "Your tickets", "Payout", "Admin". Optional. */
     tag?: string
+    /** Extra CSS for the head, e.g. narrow-screen rules */
+    headStyle?: string
 }
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.hexlura.com').replace(/\/$/, '')
 
-export default function BaseEmail({ children, previewText, tag }: BaseEmailProps) {
+export default function BaseEmail({ children, previewText, tag, headStyle }: BaseEmailProps) {
     return (
         <Html lang="en">
-            <Head />
+            <Head>{headStyle ? <style dangerouslySetInnerHTML={{ __html: headStyle }} /> : null}</Head>
             <Preview>{previewText}</Preview>
             <Body style={bodyStyle}>
                 <Container style={containerStyle}>
@@ -48,7 +50,7 @@ export default function BaseEmail({ children, previewText, tag }: BaseEmailProps
                     </table>
 
                     {/* Content */}
-                    <div style={contentStyle}>{children}</div>
+                    <div className="hx-content" style={contentStyle}>{children}</div>
 
                     {/* Footer */}
                     <div style={footerStyle}>
