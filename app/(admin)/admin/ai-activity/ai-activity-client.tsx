@@ -45,7 +45,7 @@ export default function AiActivityClient({ rows, enabled, page, totalPages, load
             <div className="bg-card rounded-2xl shadow-card p-5 mb-6 flex items-center justify-between gap-4">
                 <div>
                     <p className="text-sm font-semibold">AI connector is {on ? 'ON' : 'OFF'}</p>
-                    <p className="text-xs text-muted">Off blocks every AI app for every organiser straight away.</p>
+                    <p className="text-xs text-muted">Off blocks every AI app for every organiser straight away (test accounts excepted).</p>
                     {err && <p className="text-xs text-warm-red mt-1">{err}</p>}
                 </div>
                 <button type="button" onClick={toggle} disabled={saving}

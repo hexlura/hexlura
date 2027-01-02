@@ -190,7 +190,7 @@ export function registerWriteTools(server: McpServer, run: Runner) {
     }, async ({ confirm_code, ...args }, extra) => run(extra, 'update_event', async (ctx, auth) => {
         requireWrite(ctx)
         const ev = await requireOwnEvent<Record<string, unknown>>(ctx, args.event_id,
-            'id, slug, status, title, category, start_at, end_at, venue_name, venue_address, venue_city, venue_postcode, description, min_age, max_tickets_per_order, ticket_availability')
+            'id, slug, status, title, category, start_at, end_at, venue_name, venue_address, venue_city, venue_postcode, description, min_age, max_tickets_per_order, ticket_availability, hide_address')
         if (LOCKED.has(ev.status as string)) return fail(`This event was ${ev.status} by Hexlura and cannot be changed.`)
         const changes: Record<string, unknown> = {}
         if (args.title !== undefined) changes.title = cleanText(args.title, 120)
@@ -210,6 +210,19 @@ export function registerWriteTools(server: McpServer, run: Runner) {
         const start = (changes.start_at ?? ev.start_at) as string | null
         const end = (changes.end_at ?? ev.end_at) as string | null
         if (start && end && end <= start) return fail('The end time must be after the start time.')
+        // A hidden address lives in event_private_venues, and the events row holds NULL. The
+        // move_hidden_venue trigger (migration 101) stores address and postcode together, so a write
+        // carrying only one of them would erase the other: send the stored value along with it.
+        const write = { ...changes }
+        if (ev.hide_address && (changes.venue_address !== undefined || changes.venue_postcode !== undefined)) {
+            const { data: pv, error: pvErr } = await createServiceClient().from('event_private_venues')
+                .select('venue_address, venue_postcode').eq('event_id', args.event_id).maybeSingle()
+            if (pvErr) throw pvErr
+            ev.venue_address = pv?.venue_address ?? null
+            ev.venue_postcode = pv?.venue_postcode ?? null
+            write.venue_address = changes.venue_address ?? ev.venue_address
+            write.venue_postcode = changes.venue_postcode ?? ev.venue_postcode
+        }
         const before = Object.fromEntries(keys.map(k => [k, ev[k] ?? null]))
         const show = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) =>
             [k, (k === 'start_at' || k === 'end_at') ? ukTime(v as string) : k === 'description' ? `${String(v ?? '').replace(/<[^>]+>/g, ' ').slice(0, 300)}…` : v]))
@@ -218,7 +231,7 @@ export function registerWriteTools(server: McpServer, run: Runner) {
             preview: { event: ev.title, status: ev.status, before: show(before), after: show(changes), note: ev.status === 'published' ? 'This event is live: buyers will see the change straight away.' : undefined },
             apply: async () => {
                 const service = createServiceClient()
-                const { data, error } = await service.from('events').update(changes)
+                const { data, error } = await service.from('events').update(write)
                     .eq('id', args.event_id).eq('organiser_id', ctx.organiserId).not('status', 'in', '("archived","cancelled","deleted")')
                     .select('id')
                 if (error) throw error

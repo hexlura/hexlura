@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { type NextRequest, NextResponse } from 'next/server'
 import { brokenSessionCookieNames } from './session-cookie-guard'
+import { isOAuthClientToken } from './oauth-token'
 
 export async function updateSession(request: NextRequest) {
     // A session cookie that doesn't decode to a session object makes supabase-js throw and log the
@@ -50,6 +51,14 @@ async function handleSession(request: NextRequest, brokenCookies: Set<string>): 
 
     // Step 2: Refresh session and get user
     const { data: { user } } = await supabase.auth.getUser()
+
+    // An AI app's token put into a session cookie must not work as a website login.
+    if (user) {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (isOAuthClientToken(session?.access_token)) {
+            return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
+    }
 
     const pathname = request.nextUrl.pathname
 

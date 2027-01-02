@@ -10,8 +10,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 // The code is a signed token (HMAC) that binds: the person, the organiser account, the tool, a hash of
 // the exact inputs, a hash of the row as it was at preview time, a random nonce and a 10-minute expiry.
 // So a code can't be reused for other inputs, another account, or after the row changed underneath.
-// Single use: the applied change is logged in audit_logs with the nonce, and a nonce already in the
-// log is refused.
+// Single use: the nonce is claimed atomically (hit_rate_limit, migration 084) before the change is
+// applied, and a nonce already logged in audit_logs is refused.
 
 const TTL_MS = 10 * 60_000
 
@@ -87,6 +87,15 @@ export async function checkConfirmCode(code: string, p: { userId: string; organi
         .eq('metadata->>confirm_nonce', payload.n).limit(1)
     if (error) throw error
     if (data && data.length > 0) return { ok: false, reason: 'This confirm code was already used.' }
+
+    // The log entry is only written after the change, so claim the code first: this counter is atomic
+    // in the database, and of two calls arriving together only one gets it. A failed change therefore
+    // uses up the code too; the person asks for a new preview.
+    const { data: claimed, error: claimError } = await service.rpc('hit_rate_limit', {
+        p_key: `mcp-confirm:${payload.n}`, p_window_seconds: 86_400, p_max: 1,
+    })
+    if (claimError) throw claimError
+    if (claimed !== true) return { ok: false, reason: 'This confirm code was already used.' }
 
     return { ok: true, nonce: payload.n }
 }

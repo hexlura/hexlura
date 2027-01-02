@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import { authExtra, type McpAuthExtra } from './auth'
+import { APP_NOT_ALLOWED } from './allowed-apps'
 import { isMcpEnabled, resolveMcpContext, type McpOrganiserContext } from './context'
 import { fail, toToolError } from './util'
 import { registerReadTools } from './tools/read'
@@ -18,8 +19,9 @@ export type Runner = (
 const run: Runner = async (extra, tool, fn) => {
     const auth = authExtra(extra.authInfo)
     if (!auth) return fail('Not signed in to Hexlura. Reconnect the Hexlura connector.')
+    if (!auth.clientAllowed) return fail(APP_NOT_ALLOWED)
     try {
-        if (!(await isMcpEnabled())) return fail('The Hexlura AI connector is switched off at the moment.')
+        if (!(await isMcpEnabled(auth.email))) return fail('The Hexlura AI connector is switched off at the moment.')
         const ctx = await resolveMcpContext(auth.userId)
         return await fn(ctx, auth)
     } catch (e) {

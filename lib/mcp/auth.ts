@@ -1,6 +1,7 @@
 import { createClient as createAnonClient } from '@supabase/supabase-js'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import { createServiceClient } from '@/lib/supabase/service'
+import { isAllowedRedirect } from './allowed-apps'
 
 // Token check for the MCP endpoint.
 //
@@ -15,6 +16,7 @@ export interface McpAuthExtra {
     email: string | null
     clientId: string
     clientName: string
+    clientAllowed: boolean
 }
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
@@ -29,22 +31,31 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
     }
 }
 
-const clientNameCache = new Map<string, { name: string; at: number }>()
+type ClientInfo = { name: string; allowed: boolean }
 
-async function lookupClientName(clientId: string): Promise<string> {
-    const cached = clientNameCache.get(clientId)
-    if (cached && Date.now() - cached.at < 10 * 60_000) return cached.name
-    let name = 'AI app'
+const clientCache = new Map<string, ClientInfo & { at: number }>()
+
+async function lookupClient(clientId: string): Promise<ClientInfo> {
+    const cached = clientCache.get(clientId)
+    if (cached && Date.now() - cached.at < 10 * 60_000) return cached
     try {
         const service = createServiceClient()
         const { data, error } = await service.auth.admin.oauth.getClient(clientId)
-        if (error) console.error('[mcp] client lookup failed:', error.message)
-        if (data?.client_name) name = data.client_name.slice(0, 80)
+        if (error || !data) {
+            console.error('[mcp] client lookup failed:', error?.message)
+            return { name: 'AI app', allowed: false } // fail closed, and don't cache the failure
+        }
+        const uris = data.redirect_uris || []
+        const info = {
+            name: data.client_name?.slice(0, 80) || 'AI app',
+            allowed: uris.length > 0 && uris.every(isAllowedRedirect),
+        }
+        clientCache.set(clientId, { ...info, at: Date.now() })
+        return info
     } catch (e) {
         console.error('[mcp] client lookup threw:', e)
+        return { name: 'AI app', allowed: false }
     }
-    clientNameCache.set(clientId, { name, at: Date.now() })
-    return name
 }
 
 export async function verifyMcpToken(_req: Request, bearerToken?: string): Promise<AuthInfo | undefined> {
@@ -66,11 +77,13 @@ export async function verifyMcpToken(_req: Request, bearerToken?: string): Promi
     if (error || !user) return undefined
 
     const exp = typeof payload?.exp === 'number' ? payload.exp : undefined
+    const client = await lookupClient(clientId)
     const extra: McpAuthExtra = {
         userId: user.id,
         email: user.email ?? null,
         clientId,
-        clientName: await lookupClientName(clientId),
+        clientName: client.name,
+        clientAllowed: client.allowed,
     }
     return {
         token: bearerToken,

@@ -24,7 +24,11 @@ export interface McpOrganiserContext {
 
 export class McpAccessError extends Error {}
 
-export async function isMcpEnabled(): Promise<boolean> {
+// OFF unless an admin has switched it on. MCP_TEST_EMAILS (server env, comma-separated) lists
+// accounts that may use it while it is off for everyone else, for testing sign-in.
+export async function isMcpEnabled(email?: string | null): Promise<boolean> {
+    const testers = (process.env.MCP_TEST_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+    if (email && testers.includes(email.toLowerCase())) return true
     const service = createServiceClient()
     const { data, error } = await service
         .from('platform_settings').select('value').eq('key', 'mcp_enabled').maybeSingle()
@@ -32,8 +36,8 @@ export async function isMcpEnabled(): Promise<boolean> {
         console.error('[mcp] mcp_enabled read failed:', error.message)
         return false // fail closed
     }
-    // Not set yet = on. Admin can switch it off on /admin/ai-activity.
-    return data?.value !== 'false'
+    // Not set = off. Admin switches it on at /admin/ai-activity.
+    return data?.value === 'true'
 }
 
 export async function resolveMcpContext(userId: string): Promise<McpOrganiserContext> {

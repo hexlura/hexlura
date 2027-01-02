@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { McpAccessError, resolveMcpContext } from '@/lib/mcp/context'
+import { isMcpEnabled, McpAccessError, resolveMcpContext } from '@/lib/mcp/context'
 import ConsentClient from './consent-client'
 
 // OAuth consent page for AI apps (Claude, ChatGPT, ...) connecting to Hexlura through the MCP
@@ -34,6 +34,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: { au
     let orgName = ''
     let canWrite = false
     try {
+        if (!(await isMcpEnabled(user.email))) throw new McpAccessError('The Hexlura AI connector is switched off at the moment.')
         const ctx = await resolveMcpContext(user.id)
         orgName = ctx.orgName
         canWrite = ctx.canWrite

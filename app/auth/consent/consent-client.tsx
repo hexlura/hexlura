@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
+import { APP_NOT_ALLOWED, isAllowedRedirect } from '@/lib/mcp/allowed-apps'
 
 interface Props {
     authorizationId: string
@@ -12,14 +13,14 @@ interface Props {
     blocked: string | null
 }
 
-type Details = { clientName: string; clientUri: string | null; redirectHost: string }
+type Details = { clientName: string; clientUri: string | null; redirectHost: string; allowed: boolean }
 
 function hostOf(u: string | null | undefined): string {
     if (!u) return ''
     try { return new URL(u).host } catch { return '' }
 }
 
-export default function ConsentClient({ authorizationId, email, orgName, canWrite, blocked }: Props) {
+export default function ConsentClient({ authorizationId, email, orgName, canWrite, blocked: accountBlocked }: Props) {
     const [details, setDetails] = useState<Details | null>(null)
     const [error, setError] = useState('')
     const [busy, setBusy] = useState<'' | 'allow' | 'deny'>('')
@@ -37,8 +38,9 @@ export default function ConsentClient({ authorizationId, email, orgName, canWrit
             if (!('authorization_id' in data)) {
                 // Already allowed earlier: Supabase sends the person straight back to the app,
                 // unless they are not allowed to use the connector any more.
-                if (!blocked) { window.location.assign(data.redirect_url); return }
-                setDetails({ clientName: 'This AI app', clientUri: null, redirectHost: hostOf(data.redirect_url) })
+                const allowed = isAllowedRedirect(data.redirect_url)
+                if (!accountBlocked && allowed) { window.location.assign(data.redirect_url); return }
+                setDetails({ clientName: 'This AI app', clientUri: null, redirectHost: hostOf(data.redirect_url), allowed })
                 return
             }
             const d = data as OAuthAuthorizationDetails
@@ -46,10 +48,13 @@ export default function ConsentClient({ authorizationId, email, orgName, canWrit
                 clientName: d.client?.name || 'An AI app',
                 clientUri: d.client?.uri || null,
                 redirectHost: hostOf(d.redirect_uri),
+                allowed: isAllowedRedirect(d.redirect_uri),
             })
         })()
         return () => { cancelled = true }
-    }, [authorizationId, blocked])
+    }, [authorizationId, accountBlocked])
+
+    const blocked = accountBlocked || (details && !details.allowed ? APP_NOT_ALLOWED : null)
 
     async function decide(allow: boolean) {
         setBusy(allow ? 'allow' : 'deny')

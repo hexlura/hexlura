@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient as createAnonClient } from '@supabase/supabase-js'
 import { createClient } from './server'
+import { isOAuthClientToken } from './oauth-token'
 
 /**
  * Resolves the authenticated user for an API route from either source:
@@ -13,6 +14,7 @@ export async function getRequestUser(req: NextRequest) {
     const authHeader = req.headers.get('authorization')
     if (authHeader?.startsWith('Bearer ')) {
         const token = authHeader.slice(7)
+        if (isOAuthClientToken(token)) return null
         // cache: 'no-store' — same fix as lib/supabase/admin.ts and server.ts:
         // Next.js's Data Cache can persist this token-verification fetch across
         // requests/deployments, so a token rejected once (or never sent one)

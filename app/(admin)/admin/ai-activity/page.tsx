@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'AI Activity' }
 
 // Admin view of every change made through the MCP connector (audit_logs, action mcp.*), plus the
-// platform-wide on/off switch (platform_settings.mcp_enabled; not set = on). The admin layout
+// platform-wide on/off switch (platform_settings.mcp_enabled; not set = off). The admin layout
 // already restricts this page to admins.
 export default async function AdminAiActivityPage({ searchParams }: { searchParams: { page?: string } }) {
     const admin = createAdminClient()
@@ -47,7 +47,7 @@ export default async function AdminAiActivityPage({ searchParams }: { searchPara
     return (
         <AiActivityClient
             rows={rows}
-            enabled={setting?.value !== 'false'}
+            enabled={setting?.value === 'true'}
             page={page}
             totalPages={Math.max(1, Math.ceil((count || 0) / pageSize))}
             loadError={!!error}

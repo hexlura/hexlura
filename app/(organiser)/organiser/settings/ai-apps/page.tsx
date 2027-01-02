@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { resolveManagingOrganiserId } from '@/lib/organiser-access'
+import { isMcpEnabled } from '@/lib/mcp/context'
 import AiAppsClient from './ai-apps-client'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +15,7 @@ export default async function AiAppsPage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) redirect('/auth/login')
+    if (!(await isMcpEnabled(user.email))) redirect('/organiser/settings')
 
     const organiserId = await resolveManagingOrganiserId(user.id)
     if (!organiserId) redirect('/organiser')

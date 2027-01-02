@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { redirect } from 'next/navigation'
 import { SettingsClient } from './settings-client'
+import { isMcpEnabled } from '@/lib/mcp/context'
 import { resolveOrganiserId } from '@/lib/organiser-access'
 
 export default async function SettingsPage() {
@@ -34,7 +35,7 @@ export default async function SettingsPage() {
                 <h1 className="font-heading text-4xl tracking-wide">SETTINGS</h1>
                 <p className="text-muted text-sm mt-1">Manage your organisation profile and preferences</p>
             </div>
-            <SettingsClient organiser={organiser} stripeConnectEnabled={stripeConnectEnabled} />
+            <SettingsClient organiser={organiser} stripeConnectEnabled={stripeConnectEnabled} aiAppsEnabled={await isMcpEnabled(user.email)} />
         </div>
     )
 }

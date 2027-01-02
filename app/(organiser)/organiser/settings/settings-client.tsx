@@ -68,9 +68,10 @@ function Toggle({ checked, onChange, label, padded, disabled }: { checked: boole
 interface SettingsClientProps {
     organiser: OrganiserProfile
     stripeConnectEnabled?: boolean
+    aiAppsEnabled?: boolean
 }
 
-export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled = false }: SettingsClientProps) {
+export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled = false, aiAppsEnabled = false }: SettingsClientProps) {
     const organiser = organiserProp as OrganiserWithExtras
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -817,11 +818,13 @@ export function SettingsClient({ organiser: organiserProp, stripeConnectEnabled 
             </div>
 
             {/* AI apps (MCP connector) */}
-            <div className={`${card} mt-6`}>
-                <h2 className={cardTitle}>AI Apps</h2>
-                <p className="text-xs text-muted mb-4">Connect Claude, ChatGPT or another AI app to check sales and manage events by chat. See which apps are connected and disconnect them.</p>
-                <a href="/organiser/settings/ai-apps" className="inline-block bg-accent text-white px-4 py-2.5 rounded-xl text-xs font-semibold">Manage AI apps</a>
-            </div>
+            {aiAppsEnabled && (
+                <div className={`${card} mt-6`}>
+                    <h2 className={cardTitle}>AI Apps</h2>
+                    <p className="text-xs text-muted mb-4">Connect Claude or ChatGPT to check sales and manage events by chat. See which apps are connected and disconnect them.</p>
+                    <a href="/organiser/settings/ai-apps" className="inline-block bg-accent text-white px-4 py-2.5 rounded-xl text-xs font-semibold">Manage AI apps</a>
+                </div>
+            )}
 
             {/* Danger Zone */}
             <div className="bg-card border-2 border-warm-red/20 rounded-2xl shadow-card p-6 mt-6">
